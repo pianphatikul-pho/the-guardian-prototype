@@ -1,370 +1,167 @@
-import React from 'react';
-import { link } from '../link.js';
+import React, { useState } from 'react';
+import { useStore } from '../store/store.jsx';
+import { getRun, getExp, runFindings, runGuidance, runTitle, sortedRuns, lc } from '../store/selectors.js';
+import { Box, Button, Counter, DataLabel, Dot, Empty, Label, Layout, PageHead, Select, Side, SideSection } from '../components/ui.jsx';
+import Icon, { StatusIcon } from '../components/Icon.jsx';
+import { fmtWhen } from '../format.js';
 
-export default class FeedbackLoop extends React.Component {
+const PATCH_LABEL = { passed: ['Passed', 'success'], failed: ['Failed', 'danger'], fixing: ['Writing', 'accent'], validating: ['Validating', 'accent'], stopped: ['Stopped', 'attention'] };
+const when = (at) => (Date.now() - at < 60000 && Date.now() >= at ? 'just now' : fmtWhen(at));
 
-  renderVals() {
-    const s = this.state || {};
-    const V1 = 'Repair the confirmed issue while keeping every stated requirement working. Do not change tests, protected policy or evaluation limits.';
-    const V2 = V1 + '\n\nFor access-control fixes, keep checkout working for signed-in users.';
-    const versions = s.versions ?? [
-      { n: 2, title: 'Keep checkout working for signed-in users', meta: 'Version 2 · from reviewer feedback · today at 14:30', text: V2 },
-      { n: 1, title: 'Default guidance', meta: 'Version 1 · today at 12:13', text: V1 }
-    ];
-    const latest = versions[0];
-    const guidance = s.guidance ?? latest.text;
-    const note = s.note ?? '';
-    const tab = s.tab ?? 'write';
-    const unchanged = guidance.trim() === latest.text.trim();
-    const save = () => {
-      if (unchanged) return;
-      const n = latest.n + 1;
-      const next = [{ n: n, title: note.trim() || 'Updated guidance', meta: 'Version ' + n + ' · saved just now', text: guidance }].concat(versions);
-      this.setState({ versions: next, note: '', edited: 'Saved just now' });
-    };
-    return {
-      guidance: guidance, setGuidance: (e) => this.setState({ guidance: e.target.value }),
-      note: note, setNote: (e) => this.setState({ note: e.target.value }),
-      writing: tab === 'write', previewing: tab === 'preview',
-      showWrite: () => this.setState({ tab: 'write' }), showPreview: () => this.setState({ tab: 'preview' }),
-      writeLine: tab === 'write' ? '#1F2328' : 'transparent', previewLine: tab === 'preview' ? '#1F2328' : 'transparent',
-      writeFw: tab === 'write' ? '600' : '400', previewFw: tab === 'preview' ? '600' : '400',
-      curN: String(latest.n), nextN: String(latest.n + 1),
-      editedMeta: s.edited ?? 'Edited today at 14:30',
-      unchanged: unchanged, save: save,
-      saveBg: unchanged ? '#94D3A2' : '#1F883D', saveCursor: unchanged ? 'not-allowed' : 'pointer',
-      versionCount: String(versions.length),
-      versions: versions.map((v, i) => ({
-        bt: i === 0 ? 'none' : '1px solid #D1D9E0', title: v.title, meta: v.meta,
-        current: i === 0, older: i > 0,
-        restore: () => this.setState({ guidance: v.text, note: 'Restore version ' + v.n, tab: 'write' })
-      }))
-    };
-  }
+function versionMeta(g) {
+  const parts = ['Version ' + g.n];
+  if (g.source === 'reviewer') parts.push('from reviewer feedback' + (g.prNumber ? ' on pull request #' + g.prNumber : ''));
+  if (g.source === 'restore' && g.restoredFrom) parts.push('restored from version ' + g.restoredFrom);
+  parts.push(g.source === 'manual' || g.source === 'restore' ? 'saved ' + when(g.at) : when(g.at));
+  return parts.join(' · ');
+}
 
-  render() {
-    const v = this.renderVals();
-    return (
-      <div style={{ minHeight: "100vh", background: "#F2F4F7", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif", fontSize: "14px", lineHeight: "1.5", color: "#1F2328" }}>
-        <header style={{ background: "#FFFFFF", borderBottom: "1px solid #D1D9E0" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 32px", minHeight: "56px", padding: "0 24px" }}>
-            <a href="#/runs" style={{ display: "flex", alignItems: "center", gap: "8px", color: "#1F2328", fontSize: "15px", fontWeight: "600", textDecoration: "none" }}>
-              <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="#1F2328" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M8 1.5l5.25 2v4c0 3.2-2.2 5.7-5.25 6.75C4.95 13.2 2.75 10.7 2.75 7.5v-4z" />
-              </svg>
-              {"The Guardian"}
-            </a>
-            <nav aria-label="Main" style={{ display: "flex", gap: "24px", overflowX: "auto" }}>
-              <a href="#/runs" style={{ display: "inline-flex", alignItems: "center", gap: "8px", height: "56px", padding: "0 4px", boxSizing: "border-box", borderBottom: "2px solid transparent", color: "#59636E", fontSize: "14px", fontWeight: "400", textDecoration: "none", whiteSpace: "nowrap" }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="8" cy="8" r="6.25" />
-                  <path d="M6.75 5.6v4.8L10.6 8z" />
-                </svg>
-                {"Runs "}
-                <span style={{ display: "inline-block", minWidth: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "2em", background: "rgba(129, 139, 152, 0.12)", fontSize: "12px", fontWeight: "500", lineHeight: "18px", textAlign: "center", color: "#1F2328" }}>
-                  {"7"}
-                </span>
-              </a>
-              <a href="#/activity" style={{ display: "inline-flex", alignItems: "center", gap: "8px", height: "56px", padding: "0 4px", boxSizing: "border-box", borderBottom: "2px solid transparent", color: "#59636E", fontSize: "14px", fontWeight: "400", textDecoration: "none", whiteSpace: "nowrap" }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M1.75 8h2.5l1.75-4.25 3 8.5 1.75-4.25h3.5" />
-                </svg>
-                {"Activity "}
-                <span style={{ display: "inline-block", minWidth: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "2em", background: "rgba(129, 139, 152, 0.12)", fontSize: "12px", fontWeight: "500", lineHeight: "18px", textAlign: "center", color: "#1F2328" }}>
-                  {"11"}
-                </span>
-              </a>
-              <a href="#/feedback" aria-current="page" style={{ display: "inline-flex", alignItems: "center", gap: "8px", height: "56px", padding: "0 4px", boxSizing: "border-box", borderBottom: "2px solid #1F2328", color: "#1F2328", fontSize: "14px", fontWeight: "600", textDecoration: "none", whiteSpace: "nowrap" }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M13.25 8A5.25 5.25 0 0 1 3.9 11.3M2.75 8A5.25 5.25 0 0 1 12.1 4.7" />
-                  <path d="M12.4 2v2.9H9.5M3.6 14v-2.9h2.9" />
-                </svg>
-                {"Feedback loop"}
-              </a>
-              <a href="#/settings" style={{ display: "inline-flex", alignItems: "center", gap: "8px", height: "56px", padding: "0 4px", boxSizing: "border-box", borderBottom: "2px solid transparent", color: "#59636E", fontSize: "14px", fontWeight: "400", textDecoration: "none", whiteSpace: "nowrap" }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="8" cy="8" r="2" />
-                  <path d="M8 1.75v1.5M8 12.75v1.5M14.25 8h-1.5M3.25 8h-1.5M12.4 3.6l-1.06 1.06M4.66 11.34L3.6 12.4M12.4 12.4l-1.06-1.06M4.66 4.66L3.6 3.6" />
-                  <circle cx="8" cy="8" r="4.25" />
-                </svg>
-                {"Settings"}
-              </a>
-            </nav>
-            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "16px", padding: "8px 0" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "#59636E" }}>
-                <span aria-hidden="true" style={{ flex: "none", display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#1A7F37" }} />
-                {"Runner connected"}
-              </span>
-              <a href="#/new" data-btn="" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", height: "28px", padding: "0 10px", boxSizing: "border-box", borderRadius: "6px", font: "inherit", fontSize: "12px", fontWeight: "500", lineHeight: "20px", whiteSpace: "nowrap", textDecoration: "none", cursor: "pointer", background: "#1F883D", color: "#FFFFFF", border: "1px solid rgba(31, 35, 40, 0.15)", boxShadow: "0 1px 0 rgba(31, 35, 40, 0.1)" }}>
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M8 3v10M3 8h10" />
-                </svg>
-                {"New experiment"}
-              </a>
+function Editor({ runId, versions, dispatch }) {
+  const latest = versions[0];
+  const [text, setText] = useState(latest ? latest.text : '');
+  const [note, setNote] = useState('');
+  const [tab, setTab] = useState('write');
+  const [restoredFrom, setRestoredFrom] = useState(null);
+  const unchanged = !latest || text.trim() === latest.text.trim();
+  const nextN = (latest ? latest.n : 0) + 1;
+  const save = () => {
+    if (unchanged) return;
+    dispatch({ type: 'guidance/save', runId, text, note: note.trim(), now: Date.now(), restoredFrom });
+  };
+  return (
+    <div className="stack">
+      <Box
+        title="Repair guidance"
+        titleExtra={<Label>{'Version ' + (latest ? latest.n : 1)}</Label>}
+        right={latest ? (latest.source === 'default' ? 'Created ' : 'Edited ') + when(latest.at) : ''}
+        footer={<><Icon name="lock" size={14} />Tests, policy and limits are locked</>}
+      >
+        <div style={{ padding: 16 }} className="stack-16" >
+          <div className="editor">
+            <div role="tablist" aria-label="Editor" className="tabs">
+              <button type="button" role="tab" className="tab" aria-selected={tab === 'write'} onClick={() => setTab('write')}>Write</button>
+              <button type="button" role="tab" className="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')}>Preview</button>
             </div>
+            {tab === 'write' ? (
+              <>
+                <label htmlFor="guidance" className="sr-only">Repair guidance for the blue team</label>
+                <textarea id="guidance" rows="7" value={text} onChange={(e) => setText(e.target.value)} />
+              </>
+            ) : <div className="preview">{text}</div>}
           </div>
-        </header>
-        <main style={{ maxWidth: "1280px", margin: "0 auto", padding: "24px 32px 48px", boxSizing: "border-box" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "16px", paddingBottom: "16px", marginBottom: "24px", borderBottom: "1px solid #D1D9E0" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: "0" }}>
-              <h1 style={{ margin: "0", fontSize: "24px", lineHeight: "1.25", fontWeight: "600" }}>
-                {"Feedback loop"}
-              </h1>
-              <p style={{ margin: "0" }}>
-                <span style={{ display: "inline-flex", alignItems: "center", height: "20px", padding: "0 7px", boxSizing: "border-box", border: "1px solid #D1D9E0", borderRadius: "2em", fontSize: "12px", fontWeight: "500", lineHeight: "18px", color: "#59636E", whiteSpace: "nowrap" }}>
-                  {"Sample data"}
-                </span>
-              </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
+            <div className="field" style={{ flex: '1 1 280px' }}>
+              <label htmlFor="rev-note" className="field-label">Revision note</label>
+              <input id="rev-note" type="text" className="input" placeholder="What changed and why?" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <label htmlFor="fb-run" style={{ fontSize: "14px", color: "#59636E" }}>
-                {"Run"}
-              </label>
-              <span style={{ position: "relative", display: "block", width: "340px" }}>
-                <select id="fb-run" style={{ width: "100%", boxSizing: "border-box", height: "32px", border: "1px solid #D1D9E0", borderRadius: "6px", boxShadow: "inset 0 1px 0 rgba(208, 215, 222, 0.2)", font: "inherit", fontSize: "14px", lineHeight: "20px", color: "#1F2328", padding: "5px 36px 5px 12px", appearance: "none", WebkitAppearance: "none", background: "#F6F8FA", cursor: "pointer" }}>
-                  <option value="1">
-                    {"Juice Shop \u00b7 iterative repair \u00b7 Run 1 of 3"}
-                  </option>
-                  <option value="2">
-                    {"Juice Shop \u00b7 single-pass \u00b7 Run 3 of 3"}
-                  </option>
-                </select>
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-                  <path d="M4.75 6.5h6.5L8 10z" fill="#59636E" />
-                </svg>
-              </span>
-            </div>
+            <Button variant="primary" onClick={save} disabled={unchanged}>{'Save as version ' + nextN}</Button>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "24px 32px", alignItems: "flex-start" }}>
-            <div style={{ flex: "999 1 600px", minWidth: "0" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                <div style={{ border: "1px solid #D1D9E0", borderRadius: "6px", background: "#FFFFFF" }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px", padding: "12px 16px", background: "#F6F8FA", borderBottom: "1px solid #D1D9E0", borderRadius: "6px 6px 0 0" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <h2 style={{ margin: "0", fontSize: "14px", fontWeight: "600" }}>
-                        {"Repair guidance"}
-                      </h2>
-                      <span style={{ display: "inline-flex", alignItems: "center", height: "20px", padding: "0 7px", boxSizing: "border-box", border: "1px solid #D1D9E0", borderRadius: "2em", fontSize: "12px", fontWeight: "500", lineHeight: "18px", color: "#59636E", whiteSpace: "nowrap" }}>
-                        {`Version ${v.curN}`}
-                      </span>
-                    </div>
-                    <span style={{ fontSize: "12px", color: "#59636E" }}>
-                      {`${v.editedMeta}`}
-                    </span>
-                  </div>
-                  <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                    <div style={{ border: "1px solid #D1D9E0", borderRadius: "6px", overflow: "hidden" }}>
-                      <div role="tablist" aria-label="Editor" style={{ display: "flex", gap: "4px", padding: "0 8px", background: "#F6F8FA", borderBottom: "1px solid #D1D9E0" }}>
-                        <button type="button" role="tab" aria-selected={v.writing} onClick={v.showWrite} style={{ display: "inline-flex", alignItems: "center", height: "40px", padding: "0 8px", border: "0", borderBottom: `2px solid ${v.writeLine}`, background: "transparent", font: "inherit", fontSize: "14px", fontWeight: `${v.writeFw}`, color: "#1F2328", cursor: "pointer" }}>
-                          {"Write"}
-                        </button>
-                        <button type="button" role="tab" aria-selected={v.previewing} onClick={v.showPreview} style={{ display: "inline-flex", alignItems: "center", height: "40px", padding: "0 8px", border: "0", borderBottom: `2px solid ${v.previewLine}`, background: "transparent", font: "inherit", fontSize: "14px", fontWeight: `${v.previewFw}`, color: "#1F2328", cursor: "pointer" }}>
-                          {"Preview"}
-                        </button>
-                      </div>
-                      {v.writing ? (
-                        <>
-                          <label htmlFor="guidance" style={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
-                            {"Repair guidance for the blue team"}
-                          </label>
-                          <textarea id="guidance" rows="7" value={v.guidance} onChange={v.setGuidance} style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "12px", border: "0", background: "#FFFFFF", font: "inherit", fontSize: "14px", lineHeight: "1.5", color: "#1F2328", resize: "vertical" }} />
-                        </>
-                      ) : null}
-                      {v.previewing ? (
-                        <>
-                          <div style={{ minHeight: "154px", padding: "12px", fontSize: "14px", lineHeight: "1.5", whiteSpace: "pre-wrap" }}>
-                            {`${v.guidance}`}
-                          </div>
-                        </>
-                      ) : null}
-                    </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "8px" }}>
-                      <div style={{ flex: "1 1 280px", minWidth: "0", display: "flex", flexDirection: "column", gap: "6px" }}>
-                        <label htmlFor="rev-note" style={{ fontSize: "14px", fontWeight: "600" }}>
-                          {"Revision note"}
-                        </label>
-                        <input id="rev-note" type="text" placeholder="What changed and why?" value={v.note} onChange={v.setNote} style={{ width: "100%", boxSizing: "border-box", height: "32px", padding: "5px 12px", border: "1px solid #D1D9E0", borderRadius: "6px", background: "#FFFFFF", boxShadow: "inset 0 1px 0 rgba(208, 215, 222, 0.2)", font: "inherit", fontSize: "14px", lineHeight: "20px", color: "#1F2328" }} />
-                      </div>
-                      <button type="button" onClick={v.save} disabled={v.unchanged} style={{ display: "inline-flex", alignItems: "center", height: "32px", padding: "0 12px", boxSizing: "border-box", borderRadius: "6px", border: "1px solid rgba(31, 35, 40, 0.15)", background: `${v.saveBg}`, color: "#FFFFFF", font: "inherit", fontSize: "14px", fontWeight: "500", cursor: `${v.saveCursor}` }}>
-                        {`Save as version ${v.nextN}`}
-                      </button>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "12px 16px", borderTop: "1px solid #D1D9E0", background: "#F6F8FA", borderRadius: "0 0 6px 6px", fontSize: "12px", color: "#59636E" }}>
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" />
-                      <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" />
-                    </svg>
-                    {"Tests, policy and limits are locked"}
-                  </div>
-                </div>
-                <div style={{ border: "1px solid #D1D9E0", borderRadius: "6px", background: "#FFFFFF" }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px", padding: "12px 16px", background: "#F6F8FA", borderBottom: "1px solid #D1D9E0", borderRadius: "6px 6px 0 0" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <h2 style={{ margin: "0", fontSize: "14px", fontWeight: "600" }}>
-                        {"Version history"}
-                      </h2>
-                      <span style={{ display: "inline-block", minWidth: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "2em", background: "rgba(129, 139, 152, 0.12)", fontSize: "12px", fontWeight: "500", lineHeight: "18px", textAlign: "center", color: "#1F2328" }}>
-                        {`${v.versionCount}`}
-                      </span>
-                    </div>
-                  </div>
-                  {(v.versions || []).map((v, v_i) => (
-                    <React.Fragment key={v_i}>
-                      <div style={{ borderTop: `${v.bt}`, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: "12px 16px" }}>
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M2.25 8a5.75 5.75 0 1 0 1.7-4.1" />
-                          <path d="M2 2.5v2.75h2.75M8 5v3.25l2 1.25" />
-                        </svg>
-                        <div style={{ flex: "1 1 260px", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                            <span style={{ fontSize: "14px", fontWeight: "600" }}>
-                              {`${v.title}`}
-                            </span>
-                            {v.current ? (
-                              <>
-                                <span style={{ display: "inline-flex", alignItems: "center", height: "20px", padding: "0 7px", boxSizing: "border-box", border: "1px solid #4AC26B", borderRadius: "2em", fontSize: "12px", fontWeight: "500", lineHeight: "18px", color: "#1A7F37", whiteSpace: "nowrap" }}>
-                                  {"Current"}
-                                </span>
-                              </>
-                            ) : null}
-                          </div>
-                          <span style={{ fontSize: "12px", color: "#59636E" }}>
-                            {`${v.meta}`}
-                          </span>
-                        </div>
-                        {v.older ? (
-                          <>
-                            <button type="button" onClick={v.restore} style={{ display: "inline-flex", alignItems: "center", height: "28px", padding: "0 10px", boxSizing: "border-box", borderRadius: "6px", border: "1px solid #D1D9E0", background: "#F6F8FA", color: "#25292E", font: "inherit", fontSize: "12px", fontWeight: "500", cursor: "pointer" }}>
-                              {"Restore"}
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
-                    </React.Fragment>
-                  ))}
-                </div>
+          <p className="hint" style={{ marginTop: -8 }}>The blue team uses the newest version on its next fix attempt.</p>
+        </div>
+      </Box>
+      <Box title="Version history" titleExtra={<Counter>{versions.length}</Counter>}>
+        {versions.map((g, i) => (
+          <div className="version" key={g.id}>
+            <Icon name="history" />
+            <div className="version-body">
+              <div className="row-flex">
+                <span className="strong">{g.title}</span>
+                {i === 0 ? <Label tone="success">Current</Label> : null}
               </div>
+              <span className="small muted">{versionMeta(g)}</span>
             </div>
-            <aside style={{ flex: "1 1 280px", maxWidth: "320px", minWidth: "0" }}>
-              <div style={{ background: "#FFFFFF", border: "1px solid #D1D9E0", borderRadius: "6px", padding: "16px" }}>
-                <section style={{ padding: "0 0 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "12px" }}>
-                    <h2 style={{ margin: "0", fontSize: "16px", fontWeight: "600" }}>
-                      {"Confirmed findings"}
-                    </h2>
-                    <span style={{ display: "inline-block", minWidth: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "2em", background: "rgba(129, 139, 152, 0.12)", fontSize: "12px", fontWeight: "500", lineHeight: "18px", textAlign: "center", color: "#1F2328" }}>
-                      {"3"}
-                    </span>
-                  </div>
-                  <ul style={{ listStyle: "none", margin: "0", padding: "0", display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <li style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
-                      <span aria-hidden="true" style={{ flex: "none", display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#CF222E" }} />
-                      <span style={{ flex: "1" }}>
-                        {"SQL injection"}
-                      </span>
-                      <code style={{ fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace", fontSize: "12px", color: "#59636E" }}>
-                        {"/rest/user/login"}
-                      </code>
-                    </li>
-                    <li style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
-                      <span aria-hidden="true" style={{ flex: "none", display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#CF222E" }} />
-                      <span style={{ flex: "1" }}>
-                        {"Access control"}
-                      </span>
-                      <code style={{ fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace", fontSize: "12px", color: "#59636E" }}>
-                        {"/rest/basket/:id"}
-                      </code>
-                    </li>
-                    <li style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
-                      <span aria-hidden="true" style={{ flex: "none", display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "#CF222E" }} />
-                      <span style={{ flex: "1" }}>
-                        {"Path traversal"}
-                      </span>
-                      <code style={{ fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace", fontSize: "12px", color: "#59636E" }}>
-                        {"/ftp"}
-                      </code>
-                    </li>
-                  </ul>
-                </section>
-                <section style={{ borderTop: "1px solid #D1D9E0", padding: "16px 0 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "12px" }}>
-                    <h2 style={{ margin: "0", fontSize: "16px", fontWeight: "600" }}>
-                      {"Test failures"}
-                    </h2>
-                    <span style={{ display: "inline-block", minWidth: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "2em", background: "rgba(129, 139, 152, 0.12)", fontSize: "12px", fontWeight: "500", lineHeight: "18px", textAlign: "center", color: "#1F2328" }}>
-                      {"1"}
-                    </span>
-                  </div>
-                  <div style={{ display: "flex", gap: "8px", fontSize: "14px" }}>
-                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                      <circle cx="8" cy="8" r="7" fill="#D1242F" />
-                      <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
-                    </svg>
-                    <div style={{ display: "flex", flexDirection: "column" }}>
-                      <span>
-                        {"Checkout as a signed-in user"}
-                      </span>
-                      <span style={{ fontSize: "12px", color: "#59636E" }}>
-                        {"Broken access control \u00b7 attempt 1"}
-                      </span>
-                    </div>
-                  </div>
-                </section>
-                <section style={{ borderTop: "1px solid #D1D9E0", padding: "16px 0 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "12px" }}>
-                    <h2 style={{ margin: "0", fontSize: "16px", fontWeight: "600" }}>
-                      {"Patches"}
-                    </h2>
-                    <span style={{ display: "inline-block", minWidth: "20px", padding: "0 6px", boxSizing: "border-box", borderRadius: "2em", background: "rgba(129, 139, 152, 0.12)", fontSize: "12px", fontWeight: "500", lineHeight: "18px", textAlign: "center", color: "#1F2328" }}>
-                      {"2"}
-                    </span>
-                  </div>
-                  <ul style={{ listStyle: "none", margin: "0", padding: "0", display: "flex", flexDirection: "column", gap: "10px" }}>
-                    <li style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M3.75 1.75h5.5l3 3v9.5h-8.5z" />
-                        <path d="M9 1.75v3.25h3.25" />
-                      </svg>
-                      <div style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column" }}>
-                        <code style={{ fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace", fontSize: "12px", color: "#1F2328" }}>
-                          {"routes/login.ts"}
-                        </code>
-                        <span style={{ fontSize: "12px", color: "#59636E" }}>
-                          {"SQL injection \u00b7 attempt 1"}
-                        </span>
-                      </div>
-                      <span style={{ display: "inline-flex", alignItems: "center", height: "20px", padding: "0 7px", boxSizing: "border-box", border: "1px solid #4AC26B", borderRadius: "2em", fontSize: "12px", fontWeight: "500", lineHeight: "18px", color: "#1A7F37", whiteSpace: "nowrap" }}>
-                        {"Passed"}
-                      </span>
-                    </li>
-                    <li style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M3.75 1.75h5.5l3 3v9.5h-8.5z" />
-                        <path d="M9 1.75v3.25h3.25" />
-                      </svg>
-                      <div style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column" }}>
-                        <code style={{ fontFamily: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace", fontSize: "12px", color: "#1F2328" }}>
-                          {"routes/basket.ts"}
-                        </code>
-                        <span style={{ fontSize: "12px", color: "#59636E" }}>
-                          {"Access control \u00b7 attempt 1"}
-                        </span>
-                      </div>
-                      <span style={{ display: "inline-flex", alignItems: "center", height: "20px", padding: "0 7px", boxSizing: "border-box", border: "1px solid #FF8182", borderRadius: "2em", fontSize: "12px", fontWeight: "500", lineHeight: "18px", color: "#D1242F", whiteSpace: "nowrap" }}>
-                        {"Failed"}
-                      </span>
-                    </li>
-                  </ul>
-                </section>
-                <a href="#/activity" style={{ fontSize: "14px" }}>
-                  {"View all activity"}
-                </a>
-              </div>
-            </aside>
+            {i > 0 ? <Button size="sm" style={{ boxShadow: 'none' }} onClick={() => { setText(g.text); setNote('Restore version ' + g.n); setTab('write'); setRestoredFrom(g.n); }}>Restore</Button> : null}
           </div>
-        </main>
-      </div>
-    );
-  }
+        ))}
+      </Box>
+    </div>
+  );
+}
+
+export default function FeedbackLoop() {
+  const { state, dispatch } = useStore();
+  const run = getRun(state, state.ui.currentRunId) || state.runs[0];
+  if (!run) return <main className="main"><Empty>No runs yet.</Empty></main>;
+  const versions = runGuidance(state, run.id);
+  const findings = runFindings(state, run.id).filter((f) => f.status !== 'confirming');
+  const patches = state.patches.filter((p) => p.runId === run.id);
+  const failures = [];
+  patches.forEach((p) => {
+    if (!p.checks) return;
+    const f = findings.find((x) => x.id === p.findingId);
+    p.checks.functional.filter((c) => !c.passed).forEach((c) => failures.push({ key: p.id + c.name, name: c.name, sub: (f ? f.short : '') + ' · attempt ' + p.attempt, id: p.id }));
+    p.checks.variants.filter((c) => !c.blocked).forEach((c) => failures.push({ key: p.id + c.name, name: 'Variant got through: ' + c.name, sub: (f ? f.short : '') + ' · attempt ' + p.attempt, id: p.id }));
+  });
+  const options = sortedRuns(state).map((r) => [r.id, getExp(state, r).name + ' · ' + runTitle(state, r)]);
+  const latest = versions[0];
+
+  return (
+    <main className="main">
+      <PageHead
+        title="Feedback loop"
+        label={<DataLabel sample={run.sample} simulated={!run.sample} />}
+        actions={
+          <div className="toolbar-pick">
+            <label htmlFor="fb-run">Run</label>
+            <Select id="fb-run" value={run.id} onChange={(e) => dispatch({ type: 'ui/currentRun', runId: e.target.value })} style={{ width: 340, maxWidth: '100%' }}>
+              {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </Select>
+          </div>
+        }
+      />
+      <Layout
+        main={<Editor key={run.id + ':' + (latest ? latest.n : 0)} runId={run.id} versions={versions} dispatch={dispatch} />}
+        aside={
+          <Side>
+            <SideSection title="Confirmed findings" right={<Counter>{findings.length}</Counter>}>
+              <ul className="list tight">
+                {findings.map((f) => (
+                  <li key={f.id}>
+                    <Dot color="#CF222E" size={8} />
+                    <a href={'#/evidence/' + f.id} className="grow" style={{ color: '#1F2328' }}>{f.short}</a>
+                    <code className="mono small muted">{f.endpoint}</code>
+                  </li>
+                ))}
+                {findings.length === 0 ? <li className="muted">None yet</li> : null}
+              </ul>
+            </SideSection>
+            <SideSection title="Test failures" right={<Counter>{failures.length}</Counter>}>
+              <ul className="list tight">
+                {failures.map((x) => (
+                  <li key={x.key} style={{ alignItems: 'flex-start' }}>
+                    <span style={{ marginTop: 3 }}><StatusIcon kind="failed" /></span>
+                    <a href={'#/patch/' + x.id + '/tests'} className="col grow" style={{ color: '#1F2328' }}>
+                      <span>{x.name}</span>
+                      <span className="small muted">{x.sub}</span>
+                    </a>
+                  </li>
+                ))}
+                {failures.length === 0 ? <li className="muted">None</li> : null}
+              </ul>
+            </SideSection>
+            <SideSection title="Patches" right={<Counter>{patches.length}</Counter>}>
+              <ul className="list">
+                {patches.map((p) => {
+                  const f = findings.find((x) => x.id === p.findingId);
+                  const [text, tone] = PATCH_LABEL[p.stage] || ['', 'default'];
+                  return (
+                    <li key={p.id}>
+                      <Icon name="file" />
+                      <a href={'#/patch/' + p.id} className="col grow plain" style={{ minWidth: 0 }}>
+                        <code className="mono small" style={{ color: '#1F2328' }}>{p.file}</code>
+                        <span className="small muted">{(f ? f.short : '') + ' · attempt ' + p.attempt}</span>
+                      </a>
+                      <Label tone={tone}>{text}</Label>
+                    </li>
+                  );
+                })}
+                {patches.length === 0 ? <li className="muted">None yet</li> : null}
+              </ul>
+            </SideSection>
+            <a href="#/activity">View all activity</a>
+          </Side>
+        }
+      />
+    </main>
+  );
 }

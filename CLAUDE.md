@@ -4,28 +4,34 @@ The Guardian is a senior project at MUIC (AI-assisted security testing and appli
 AI agents attack a live web app, patch what they find, re-test the patch, and send passing patches to a
 human for review. This repo is the **researcher's dashboard** for configuring and watching those experiments.
 
-Right now it is a clickable front end with sample data. The job is to turn it into a **working prototype**:
-see `docs/PROTOTYPE_BRIEF.md` for what to build, in priority order.
+It is a **working prototype**: one shared store, a simulated runner, human review of pull requests, and
+settings that drive the app (all of `docs/PROTOTYPE_BRIEF.md`). It is responsive from 320 px phones to wide monitors.
 
 ## Commands
 - `npm install`: install dependencies
 - `npm run dev`: local dev server (Vite)
 - `npm run build`: production build into `dist/`. Run this after every change; it must pass.
+- The scripts call `node node_modules/vite/bin/vite.js` directly because the project folder path contains a
+  colon (`UX:UI`), which breaks npm's `.bin` PATH lookup. Keep them that way.
 - `npm run preview`: serve the production build
 
 ## Stack
 - React 18 + Vite 5, plain JavaScript (`.jsx`). No TypeScript, no CSS framework, no router library.
 - Routing: hash routes in `src/App.jsx` (`#/runs`, `#/new`, `#/new/models`, `#/new/limits`, `#/new/review`,
-  `#/run`, `#/activity`, `#/feedback`, `#/settings`). `src/link.js` maps old page file names to routes.
+  `#/run/:id`, `#/run/:id/settings`, `#/pr/:id`, `#/patch/:id[/tests]`, `#/evidence/:id`, `#/activity`, `#/feedback`, `#/settings`).
 
 ## How the code is laid out
-- `src/pages/*.jsx`: one class component per page.
-  - `renderVals()` holds the page's data and behaviour: sample data, derived values, and click handlers that call `this.setState`.
-  - `render()` holds the markup, with inline styles, reading everything from `v = this.renderVals()`.
-- `NewExperiment.jsx` is the four-step flow (Setup → Choose models → Set limits → Review). The `start` prop picks the opening step.
-- `src/index.css` holds only the shared hover and focus rules.
-- The pages were generated from design files, so markup repeats a lot (header, buttons, labels, cards).
-  Pulling it out into shared components is welcome, but the pages **must look exactly the same** afterwards.
+- `src/pages/*.jsx`: one function component per page, reading from the store with `useStore()`.
+- `src/components/`: shared pieces. `ui.jsx` (Button, Label, Counter, Box, Side/SideSection, KV, DL, PageHead,
+  Layout, Select, SearchInput, NumberStepper, Switch, FilterTabs, Bar, Flash, Dialog), `Header.jsx`,
+  `ModelPicker.jsx`, `Review.jsx` (diff and test evidence), `Icon.jsx`.
+- `src/theme.js`: colours and team metadata. `src/styles.css`: all styles as classes, with the responsive rules.
+  Desktop values match `docs/design/` at 1440 px; breakpoints are 480, 640, 768, 1012 and 1800 px.
+  Prefer classes in `styles.css` over inline styles: media queries cannot reach inline styles.
+- `src/store/`: `store.jsx` (context + reducer, saved to `localStorage`, `{type:'reset'}` restores the seed),
+  `seed.js` (starting sample data, bump `VERSION` when its shape changes), `selectors.js` (labels, metrics, job lists).
+- `src/api/`: the runner. `index.js` is the API the pages call; `simulator.js` is the seeded, timer-driven
+  simulation (pure functions on a cloned state); `catalog.js` holds the sample vulnerabilities and diffs.
 
 ## Design rules (keep these)
 - Page background `#F2F4F7`. Content sits on white cards (`#FFFFFF`, 1px border `#D1D9E0`, 6px corners). The header is white.
