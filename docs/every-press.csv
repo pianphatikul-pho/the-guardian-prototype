@@ -1,0 +1,857 @@
+﻿Section,From frame,Press,Goes to frame,Goes to (name)
+Header,Every frame,The Guardian (logo),F1,F1 · All runs
+Header,Every frame,Runs tab,F1,F1 · All runs
+Header,Every frame,Activity tab,G1,G1 · All activity
+Header,Every frame,Feedback loop tab,H1,H1 · Write tab
+Header,Every frame,Settings tab,I1,I1 · All models on
+Header,Every frame,New experiment (green button),A1,A1 · New experiment opens Setup
+A Setup,A1 · New experiment opens Setup,Runs,F1,F1 · All runs
+A Setup,A1 · New experiment opens Setup,Cancel,F1,F1 · All runs
+A Setup,A1 · New experiment opens Setup,2 Models,B1,B1 · No models yet: Continue blocked
+A Setup,A1 · New experiment opens Setup,3 Limits,C1,C1 · Limits empty: Continue blocked
+A Setup,A1 · New experiment opens Setup,4 Review,D1,D1 · Not checked: Create run blocked
+A Setup,A1 · New experiment opens Setup,Continue,B1,B1 · No models yet: Continue blocked
+A Setup,A1 · New experiment opens Setup,Single-pass AI,A2,A2 · Single-pass AI selected
+A Setup,A1 · New experiment opens Setup,Fewer runs,A5,A5 · 2 runs (press − on 3 runs)
+A Setup,A1 · New experiment opens Setup,More runs,A3,A3 · + adds a run
+A Setup,A1 · New experiment opens Setup,OWASP Juice Shop v20.2.0 dropdown,A1o,A1o · Target application menu open
+A Setup,A2 · Single-pass AI selected,Runs,F1,F1 · All runs
+A Setup,A2 · Single-pass AI selected,Cancel,F1,F1 · All runs
+A Setup,A2 · Single-pass AI selected,2 Models,B1,B1 · No models yet: Continue blocked
+A Setup,A2 · Single-pass AI selected,3 Limits,C1,C1 · Limits empty: Continue blocked
+A Setup,A2 · Single-pass AI selected,4 Review,D1,D1 · Not checked: Create run blocked
+A Setup,A2 · Single-pass AI selected,Continue,B1,B1 · No models yet: Continue blocked
+A Setup,A2 · Single-pass AI selected,Iterative AI repair,A1,A1 · New experiment opens Setup
+A Setup,A3 · + adds a run,Runs,F1,F1 · All runs
+A Setup,A3 · + adds a run,Cancel,F1,F1 · All runs
+A Setup,A3 · + adds a run,2 Models,B1,B1 · No models yet: Continue blocked
+A Setup,A3 · + adds a run,3 Limits,C1,C1 · Limits empty: Continue blocked
+A Setup,A3 · + adds a run,4 Review,D1,D1 · Not checked: Create run blocked
+A Setup,A3 · + adds a run,Continue,B1,B1 · No models yet: Continue blocked
+A Setup,A3 · + adds a run,Single-pass AI,A2,A2 · Single-pass AI selected
+A Setup,A3 · + adds a run,Fewer runs,A1,A1 · New experiment opens Setup
+A Setup,A4 · − stops at 1 run,Runs,F1,F1 · All runs
+A Setup,A4 · − stops at 1 run,Cancel,F1,F1 · All runs
+A Setup,A4 · − stops at 1 run,2 Models,B1,B1 · No models yet: Continue blocked
+A Setup,A4 · − stops at 1 run,3 Limits,C1,C1 · Limits empty: Continue blocked
+A Setup,A4 · − stops at 1 run,4 Review,D1,D1 · Not checked: Create run blocked
+A Setup,A4 · − stops at 1 run,Continue,B1,B1 · No models yet: Continue blocked
+A Setup,A4 · − stops at 1 run,Single-pass AI,A2,A2 · Single-pass AI selected
+A Setup,A4 · − stops at 1 run,More runs,A5,A5 · 2 runs (press − on 3 runs)
+A Setup,A5 · 2 runs (press − on 3 runs),Runs,F1,F1 · All runs
+A Setup,A5 · 2 runs (press − on 3 runs),Cancel,F1,F1 · All runs
+A Setup,A5 · 2 runs (press − on 3 runs),2 Models,B1,B1 · No models yet: Continue blocked
+A Setup,A5 · 2 runs (press − on 3 runs),3 Limits,C1,C1 · Limits empty: Continue blocked
+A Setup,A5 · 2 runs (press − on 3 runs),4 Review,D1,D1 · Not checked: Create run blocked
+A Setup,A5 · 2 runs (press − on 3 runs),Continue,B1,B1 · No models yet: Continue blocked
+A Setup,A5 · 2 runs (press − on 3 runs),Single-pass AI,A2,A2 · Single-pass AI selected
+A Setup,A5 · 2 runs (press − on 3 runs),Fewer runs,A4,A4 · − stops at 1 run
+A Setup,A5 · 2 runs (press − on 3 runs),More runs,A1,A1 · New experiment opens Setup
+A Setup,A1o · Target application menu open,Runs,F1,F1 · All runs
+A Setup,A1o · Target application menu open,Cancel,F1,F1 · All runs
+A Setup,A1o · Target application menu open,OWASP Juice Shop v20.2.0 (menu option),A1,A1 · New experiment opens Setup
+A Setup,A1o · Target application menu open,OWASP Juice Shop v20.2.0 dropdown,A1,A1 · New experiment opens Setup
+B Choose models,B1 · No models yet: Continue blocked,Runs,F1,F1 · All runs
+B Choose models,B1 · No models yet: Continue blocked,Cancel,F1,F1 · All runs
+B Choose models,B1 · No models yet: Continue blocked,Back,A1,A1 · New experiment opens Setup
+B Choose models,B1 · No models yet: Continue blocked,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B1 · No models yet: Continue blocked,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B1 · No models yet: Continue blocked,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B1 · No models yet: Continue blocked,Red team model dropdown,B2,B2 · Model button opens the menu
+B Choose models,B2 · Model button opens the menu,Runs,F1,F1 · All runs
+B Choose models,B2 · Model button opens the menu,Cancel,F1,F1 · All runs
+B Choose models,B2 · Model button opens the menu,Back,A1,A1 · New experiment opens Setup
+B Choose models,B2 · Model button opens the menu,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B2 · Model button opens the menu,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B2 · Model button opens the menu,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B2 · Model button opens the menu,Red team model dropdown,B1,B1 · No models yet: Continue blocked
+B Choose models,B2 · Model button opens the menu,Close,B1,B1 · No models yet: Continue blocked
+B Choose models,B2 · Model button opens the menu,red-search field,B3,B3 · Typing filters the menu
+B Choose models,B2 · Model button opens the menu,GPT-6 Astra (menu option),B5,B5 · Picking a model closes the menu
+B Choose models,B3 · Typing filters the menu,Runs,F1,F1 · All runs
+B Choose models,B3 · Typing filters the menu,Cancel,F1,F1 · All runs
+B Choose models,B3 · Typing filters the menu,Back,A1,A1 · New experiment opens Setup
+B Choose models,B3 · Typing filters the menu,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B3 · Typing filters the menu,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B3 · Typing filters the menu,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B3 · Typing filters the menu,Red team model dropdown,B1,B1 · No models yet: Continue blocked
+B Choose models,B3 · Typing filters the menu,Close,B1,B1 · No models yet: Continue blocked
+B Choose models,B3 · Typing filters the menu,red-search field,B4,B4 · Filter with no match
+B Choose models,B4 · Filter with no match,Runs,F1,F1 · All runs
+B Choose models,B4 · Filter with no match,Cancel,F1,F1 · All runs
+B Choose models,B4 · Filter with no match,Back,A1,A1 · New experiment opens Setup
+B Choose models,B4 · Filter with no match,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B4 · Filter with no match,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B4 · Filter with no match,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B4 · Filter with no match,Red team model dropdown,B1,B1 · No models yet: Continue blocked
+B Choose models,B4 · Filter with no match,Close,B1,B1 · No models yet: Continue blocked
+B Choose models,B4 · Filter with no match,red-search field,B3,B3 · Typing filters the menu
+B Choose models,B5 · Picking a model closes the menu,Runs,F1,F1 · All runs
+B Choose models,B5 · Picking a model closes the menu,Cancel,F1,F1 · All runs
+B Choose models,B5 · Picking a model closes the menu,Back,A1,A1 · New experiment opens Setup
+B Choose models,B5 · Picking a model closes the menu,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B5 · Picking a model closes the menu,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B5 · Picking a model closes the menu,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B5 · Picking a model closes the menu,Blue team model dropdown,B5o,B5o · Blue team menu open
+B Choose models,B6 · Same model as blue: warning,Runs,F1,F1 · All runs
+B Choose models,B6 · Same model as blue: warning,Cancel,F1,F1 · All runs
+B Choose models,B6 · Same model as blue: warning,Back,A1,A1 · New experiment opens Setup
+B Choose models,B6 · Same model as blue: warning,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B6 · Same model as blue: warning,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B6 · Same model as blue: warning,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B6 · Same model as blue: warning,Continue,C1,C1 · Limits empty: Continue blocked
+B Choose models,B7 · Local model: sampling shown,Runs,F1,F1 · All runs
+B Choose models,B7 · Local model: sampling shown,Cancel,F1,F1 · All runs
+B Choose models,B7 · Local model: sampling shown,Back,A1,A1 · New experiment opens Setup
+B Choose models,B7 · Local model: sampling shown,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B7 · Local model: sampling shown,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B7 · Local model: sampling shown,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B7 · Local model: sampling shown,Continue,C1,C1 · Limits empty: Continue blocked
+B Choose models,B8 · Effort changed to High,Runs,F1,F1 · All runs
+B Choose models,B8 · Effort changed to High,Cancel,F1,F1 · All runs
+B Choose models,B8 · Effort changed to High,Back,A1,A1 · New experiment opens Setup
+B Choose models,B8 · Effort changed to High,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B8 · Effort changed to High,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B8 · Effort changed to High,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B8 · Effort changed to High,Continue,C1,C1 · Limits empty: Continue blocked
+B Choose models,B9 · All three chosen: Continue enabled,Runs,F1,F1 · All runs
+B Choose models,B9 · All three chosen: Continue enabled,Cancel,F1,F1 · All runs
+B Choose models,B9 · All three chosen: Continue enabled,Back,A1,A1 · New experiment opens Setup
+B Choose models,B9 · All three chosen: Continue enabled,Setup,A1,A1 · New experiment opens Setup
+B Choose models,B9 · All three chosen: Continue enabled,3 Limits,C1,C1 · Limits empty: Continue blocked
+B Choose models,B9 · All three chosen: Continue enabled,4 Review,D1,D1 · Not checked: Create run blocked
+B Choose models,B9 · All three chosen: Continue enabled,Continue,C1,C1 · Limits empty: Continue blocked
+B Choose models,B9 · All three chosen: Continue enabled,Red team model dropdown,B9ro,B9ro · Red team menu open (all chosen)
+B Choose models,B9 · All three chosen: Continue enabled,Extra high effort dropdown,B9er,B9er · Red team effort menu open
+B Choose models,B9 · All three chosen: Continue enabled,Extra high effort dropdown,B9eb,B9eb · Blue team effort menu open
+B Choose models,B9 · All three chosen: Continue enabled,Extra high effort dropdown,B9ev,B9ev · Validation team effort menu open
+B Choose models,B5o · Blue team menu open,Runs,F1,F1 · All runs
+B Choose models,B5o · Blue team menu open,Cancel,F1,F1 · All runs
+B Choose models,B5o · Blue team menu open,Claude Opus 5.5 (menu option),B5b,B5b · Red and blue team chosen
+B Choose models,B5o · Blue team menu open,Blue team model dropdown,B5,B5 · Picking a model closes the menu
+B Choose models,B5o · Blue team menu open,Close,B5,B5 · Picking a model closes the menu
+B Choose models,B5b · Red and blue team chosen,Runs,F1,F1 · All runs
+B Choose models,B5b · Red and blue team chosen,Cancel,F1,F1 · All runs
+B Choose models,B5b · Red and blue team chosen,Back,A1,A1 · New experiment opens Setup
+B Choose models,B5b · Red and blue team chosen,Validation team model dropdown,B5bo,B5bo · Validation team menu open
+B Choose models,B5bo · Validation team menu open,Runs,F1,F1 · All runs
+B Choose models,B5bo · Validation team menu open,Cancel,F1,F1 · All runs
+B Choose models,B5bo · Validation team menu open,Claude Sonnet 5.5 (menu option),B9,B9 · All three chosen: Continue enabled
+B Choose models,B5bo · Validation team menu open,Claude Opus 5.5 (menu option),B6,B6 · Same model as blue: warning
+B Choose models,B5bo · Validation team menu open,Validation team model dropdown,B5b,B5b · Red and blue team chosen
+B Choose models,B5bo · Validation team menu open,Close,B5b,B5b · Red and blue team chosen
+B Choose models,B9ro · Red team menu open (all chosen),Runs,F1,F1 · All runs
+B Choose models,B9ro · Red team menu open (all chosen),Cancel,F1,F1 · All runs
+B Choose models,B9ro · Red team menu open (all chosen),Qwen3 30B A3B (menu option),B7,B7 · Local model: sampling shown
+B Choose models,B9ro · Red team menu open (all chosen),GPT-6 Astra (menu option),B9,B9 · All three chosen: Continue enabled
+B Choose models,B9ro · Red team menu open (all chosen),Red team model dropdown,B9,B9 · All three chosen: Continue enabled
+B Choose models,B9ro · Red team menu open (all chosen),Close,B9,B9 · All three chosen: Continue enabled
+B Choose models,B9er · Red team effort menu open,Runs,F1,F1 · All runs
+B Choose models,B9er · Red team effort menu open,Cancel,F1,F1 · All runs
+B Choose models,B9er · Red team effort menu open,Extra high effort (menu option),B9,B9 · All three chosen: Continue enabled
+B Choose models,B9er · Red team effort menu open,Extra high effort dropdown,B9,B9 · All three chosen: Continue enabled
+B Choose models,B9eb · Blue team effort menu open,Runs,F1,F1 · All runs
+B Choose models,B9eb · Blue team effort menu open,Cancel,F1,F1 · All runs
+B Choose models,B9eb · Blue team effort menu open,High effort (menu option),B8,B8 · Effort changed to High
+B Choose models,B9eb · Blue team effort menu open,Extra high effort (menu option),B9,B9 · All three chosen: Continue enabled
+B Choose models,B9eb · Blue team effort menu open,Extra high effort dropdown,B9,B9 · All three chosen: Continue enabled
+B Choose models,B9ev · Validation team effort menu open,Runs,F1,F1 · All runs
+B Choose models,B9ev · Validation team effort menu open,Extra high effort (menu option),B9,B9 · All three chosen: Continue enabled
+B Choose models,B9ev · Validation team effort menu open,Extra high effort dropdown,B9,B9 · All three chosen: Continue enabled
+C Set limits,C1 · Limits empty: Continue blocked,Runs,F1,F1 · All runs
+C Set limits,C1 · Limits empty: Continue blocked,Cancel,F1,F1 · All runs
+C Set limits,C1 · Limits empty: Continue blocked,Back,B9,B9 · All three chosen: Continue enabled
+C Set limits,C1 · Limits empty: Continue blocked,Setup,A1,A1 · New experiment opens Setup
+C Set limits,C1 · Limits empty: Continue blocked,Models,B9,B9 · All three chosen: Continue enabled
+C Set limits,C1 · Limits empty: Continue blocked,4 Review,D1,D1 · Not checked: Create run blocked
+C Set limits,C1 · Limits empty: Continue blocked,Continue,C2,C2 · Continue pressed while empty
+C Set limits,C1 · Limits empty: Continue blocked,time field,C3,C3 · Partly filled
+C Set limits,C1 · Limits empty: Continue blocked,eval field,C3,C3 · Partly filled
+C Set limits,C1 · Limits empty: Continue blocked,tok-red field,C3,C3 · Partly filled
+C Set limits,C1 · Limits empty: Continue blocked,tok-blue field,C3,C3 · Partly filled
+C Set limits,C1 · Limits empty: Continue blocked,tok-val field,C3,C3 · Partly filled
+C Set limits,C1 · Limits empty: Continue blocked,attempts field,C3,C3 · Partly filled
+C Set limits,C2 · Continue pressed while empty,Runs,F1,F1 · All runs
+C Set limits,C2 · Continue pressed while empty,Cancel,F1,F1 · All runs
+C Set limits,C2 · Continue pressed while empty,Back,B9,B9 · All three chosen: Continue enabled
+C Set limits,C2 · Continue pressed while empty,Setup,A1,A1 · New experiment opens Setup
+C Set limits,C2 · Continue pressed while empty,Models,B9,B9 · All three chosen: Continue enabled
+C Set limits,C2 · Continue pressed while empty,4 Review,D1,D1 · Not checked: Create run blocked
+C Set limits,C2 · Continue pressed while empty,time field,C3,C3 · Partly filled
+C Set limits,C2 · Continue pressed while empty,eval field,C3,C3 · Partly filled
+C Set limits,C2 · Continue pressed while empty,tok-red field,C3,C3 · Partly filled
+C Set limits,C2 · Continue pressed while empty,tok-blue field,C3,C3 · Partly filled
+C Set limits,C2 · Continue pressed while empty,tok-val field,C3,C3 · Partly filled
+C Set limits,C2 · Continue pressed while empty,attempts field,C3,C3 · Partly filled
+C Set limits,C3 · Partly filled,Runs,F1,F1 · All runs
+C Set limits,C3 · Partly filled,Cancel,F1,F1 · All runs
+C Set limits,C3 · Partly filled,Back,B9,B9 · All three chosen: Continue enabled
+C Set limits,C3 · Partly filled,Setup,A1,A1 · New experiment opens Setup
+C Set limits,C3 · Partly filled,Models,B9,B9 · All three chosen: Continue enabled
+C Set limits,C3 · Partly filled,4 Review,D1,D1 · Not checked: Create run blocked
+C Set limits,C3 · Partly filled,tok-red field,C5,C5 · All limits set: Continue enabled
+C Set limits,C3 · Partly filled,tok-blue field,C5,C5 · All limits set: Continue enabled
+C Set limits,C3 · Partly filled,tok-val field,C5,C5 · All limits set: Continue enabled
+C Set limits,C3 · Partly filled,attempts field,C5,C5 · All limits set: Continue enabled
+C Set limits,C4 · Unit switched to minutes,Runs,F1,F1 · All runs
+C Set limits,C4 · Unit switched to minutes,Cancel,F1,F1 · All runs
+C Set limits,C4 · Unit switched to minutes,Back,B9,B9 · All three chosen: Continue enabled
+C Set limits,C4 · Unit switched to minutes,Setup,A1,A1 · New experiment opens Setup
+C Set limits,C4 · Unit switched to minutes,Models,B9,B9 · All three chosen: Continue enabled
+C Set limits,C4 · Unit switched to minutes,4 Review,D1,D1 · Not checked: Create run blocked
+C Set limits,C4 · Unit switched to minutes,Continue,D1,D1 · Not checked: Create run blocked
+C Set limits,C4 · Unit switched to minutes,minutes dropdown,C4o,C4o · Time unit menu open (from C4)
+C Set limits,C5 · All limits set: Continue enabled,Runs,F1,F1 · All runs
+C Set limits,C5 · All limits set: Continue enabled,Cancel,F1,F1 · All runs
+C Set limits,C5 · All limits set: Continue enabled,Back,B9,B9 · All three chosen: Continue enabled
+C Set limits,C5 · All limits set: Continue enabled,Setup,A1,A1 · New experiment opens Setup
+C Set limits,C5 · All limits set: Continue enabled,Models,B9,B9 · All three chosen: Continue enabled
+C Set limits,C5 · All limits set: Continue enabled,4 Review,D1,D1 · Not checked: Create run blocked
+C Set limits,C5 · All limits set: Continue enabled,Continue,D1,D1 · Not checked: Create run blocked
+C Set limits,C5 · All limits set: Continue enabled,hours dropdown,C5o,C5o · Time unit menu open (from C5)
+C Set limits,C5 · All limits set: Continue enabled,Ask before switching a capped cloud model,C6,C6 · Ask before switching unticked
+C Set limits,C6 · Ask before switching unticked,Runs,F1,F1 · All runs
+C Set limits,C6 · Ask before switching unticked,Cancel,F1,F1 · All runs
+C Set limits,C6 · Ask before switching unticked,Back,B9,B9 · All three chosen: Continue enabled
+C Set limits,C6 · Ask before switching unticked,Setup,A1,A1 · New experiment opens Setup
+C Set limits,C6 · Ask before switching unticked,Models,B9,B9 · All three chosen: Continue enabled
+C Set limits,C6 · Ask before switching unticked,4 Review,D1,D1 · Not checked: Create run blocked
+C Set limits,C6 · Ask before switching unticked,Continue,D1,D1 · Not checked: Create run blocked
+C Set limits,C6 · Ask before switching unticked,Ask before switching a capped cloud model,C5,C5 · All limits set: Continue enabled
+C Set limits,C4o · Time unit menu open (from C4),Runs,F1,F1 · All runs
+C Set limits,C4o · Time unit menu open (from C4),Cancel,F1,F1 · All runs
+C Set limits,C4o · Time unit menu open (from C4),hours (menu option),C5,C5 · All limits set: Continue enabled
+C Set limits,C4o · Time unit menu open (from C4),minutes (menu option),C4,C4 · Unit switched to minutes
+C Set limits,C4o · Time unit menu open (from C4),minutes dropdown,C4,C4 · Unit switched to minutes
+C Set limits,C5o · Time unit menu open (from C5),Runs,F1,F1 · All runs
+C Set limits,C5o · Time unit menu open (from C5),Cancel,F1,F1 · All runs
+C Set limits,C5o · Time unit menu open (from C5),hours (menu option),C5,C5 · All limits set: Continue enabled
+C Set limits,C5o · Time unit menu open (from C5),minutes (menu option),C4,C4 · Unit switched to minutes
+C Set limits,C5o · Time unit menu open (from C5),hours dropdown,C5,C5 · All limits set: Continue enabled
+D Review,D1 · Not checked: Create run blocked,Runs,F1,F1 · All runs
+D Review,D1 · Not checked: Create run blocked,Cancel,F1,F1 · All runs
+D Review,D1 · Not checked: Create run blocked,Back,C5,C5 · All limits set: Continue enabled
+D Review,D1 · Not checked: Create run blocked,Setup,A1,A1 · New experiment opens Setup
+D Review,D1 · Not checked: Create run blocked,Models,B9,B9 · All three chosen: Continue enabled
+D Review,D1 · Not checked: Create run blocked,Limits,C5,C5 · All limits set: Continue enabled
+D Review,D1 · Not checked: Create run blocked,Edit,A1,A1 · New experiment opens Setup
+D Review,D1 · Not checked: Create run blocked,Edit,B9,B9 · All three chosen: Continue enabled
+D Review,D1 · Not checked: Create run blocked,Edit,C5,C5 · All limits set: Continue enabled
+D Review,D1 · Not checked: Create run blocked,Run checks,D2,D2 · Run checks in progress
+D Review,D2 · Run checks in progress,Runs,F1,F1 · All runs
+D Review,D2 · Run checks in progress,Cancel,F1,F1 · All runs
+D Review,D2 · Run checks in progress,Back,C5,C5 · All limits set: Continue enabled
+D Review,D2 · Run checks in progress,Setup,A1,A1 · New experiment opens Setup
+D Review,D2 · Run checks in progress,Models,B9,B9 · All three chosen: Continue enabled
+D Review,D2 · Run checks in progress,Limits,C5,C5 · All limits set: Continue enabled
+D Review,D2 · Run checks in progress,Edit,A1,A1 · New experiment opens Setup
+D Review,D2 · Run checks in progress,Edit,B9,B9 · All three chosen: Continue enabled
+D Review,D2 · Run checks in progress,Edit,C5,C5 · All limits set: Continue enabled
+D Review,D2 · Run checks in progress,"(automatic, after 1.5 s)",D3,D3 · All checks passed: Create run enabled
+D Review,D3 · All checks passed: Create run enabled,Runs,F1,F1 · All runs
+D Review,D3 · All checks passed: Create run enabled,Cancel,F1,F1 · All runs
+D Review,D3 · All checks passed: Create run enabled,Create run,E1,E1 · Run opens on the failed step
+D Review,D3 · All checks passed: Create run enabled,Back,C5,C5 · All limits set: Continue enabled
+D Review,D3 · All checks passed: Create run enabled,Setup,A1,A1 · New experiment opens Setup
+D Review,D3 · All checks passed: Create run enabled,Models,B9,B9 · All three chosen: Continue enabled
+D Review,D3 · All checks passed: Create run enabled,Limits,C5,C5 · All limits set: Continue enabled
+D Review,D3 · All checks passed: Create run enabled,Edit,A1,A1 · New experiment opens Setup
+D Review,D3 · All checks passed: Create run enabled,Edit,B9,B9 · All three chosen: Continue enabled
+D Review,D3 · All checks passed: Create run enabled,Edit,C5,C5 · All limits set: Continue enabled
+D Review,D3 · All checks passed: Create run enabled,Run checks again,D2,D2 · Run checks in progress
+E Run overview,E1 · Run opens on the failed step,Runs,F1,F1 · All runs
+E Run overview,E1 · Run opens on the failed step,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E1 · Run opens on the failed step,Review pull request,G1,G1 · All activity
+E Run overview,E1 · Run opens on the failed step,View all,G1,G1 · All activity
+E Run overview,E1 · Run opens on the failed step,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E1 · Run opens on the failed step,Pause run,E4,E4 · Pause run: Paused
+E Run overview,E1 · Run opens on the failed step,Preflight,Er0,Er0 · Preflight open
+E Run overview,E1 · Run opens on the failed step,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,E1 · Run opens on the failed step,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,E1 · Run opens on the failed step,Validate attempt 1,E3,E3 · Pressing it again collapses it
+E Run overview,E1 · Run opens on the failed step,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,E1 · Run opens on the failed step,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,E1 · Run opens on the failed step,Human review,Er6,Er6 · Human review open
+E Run overview,E2 · Pressing a step expands it,Runs,F1,F1 · All runs
+E Run overview,E2 · Pressing a step expands it,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E2 · Pressing a step expands it,Review pull request,G1,G1 · All activity
+E Run overview,E2 · Pressing a step expands it,View all,G1,G1 · All activity
+E Run overview,E2 · Pressing a step expands it,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E2 · Pressing a step expands it,Pause run,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,E2 · Pressing a step expands it,Preflight,Er0,Er0 · Preflight open
+E Run overview,E2 · Pressing a step expands it,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,E2 · Pressing a step expands it,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,E2 · Pressing a step expands it,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,E2 · Pressing a step expands it,Fix attempt 2,E3,E3 · Pressing it again collapses it
+E Run overview,E2 · Pressing a step expands it,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,E2 · Pressing a step expands it,Human review,Er6,Er6 · Human review open
+E Run overview,E3 · Pressing it again collapses it,Runs,F1,F1 · All runs
+E Run overview,E3 · Pressing it again collapses it,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E3 · Pressing it again collapses it,Review pull request,G1,G1 · All activity
+E Run overview,E3 · Pressing it again collapses it,View all,G1,G1 · All activity
+E Run overview,E3 · Pressing it again collapses it,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E3 · Pressing it again collapses it,Pause run,Epx,"Epx · Paused, all steps closed"
+E Run overview,E3 · Pressing it again collapses it,Preflight,Er0,Er0 · Preflight open
+E Run overview,E3 · Pressing it again collapses it,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,E3 · Pressing it again collapses it,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,E3 · Pressing it again collapses it,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,E3 · Pressing it again collapses it,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,E3 · Pressing it again collapses it,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,E3 · Pressing it again collapses it,Human review,Er6,Er6 · Human review open
+E Run overview,Er0 · Preflight open,Runs,F1,F1 · All runs
+E Run overview,Er0 · Preflight open,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er0 · Preflight open,Review pull request,G1,G1 · All activity
+E Run overview,Er0 · Preflight open,View all,G1,G1 · All activity
+E Run overview,Er0 · Preflight open,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er0 · Preflight open,Pause run,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,Er0 · Preflight open,Preflight,E3,E3 · Pressing it again collapses it
+E Run overview,Er0 · Preflight open,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,Er0 · Preflight open,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,Er0 · Preflight open,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,Er0 · Preflight open,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,Er0 · Preflight open,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,Er0 · Preflight open,Human review,Er6,Er6 · Human review open
+E Run overview,Er1 · Find and confirm open,Runs,F1,F1 · All runs
+E Run overview,Er1 · Find and confirm open,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er1 · Find and confirm open,Review pull request,G1,G1 · All activity
+E Run overview,Er1 · Find and confirm open,View all,G1,G1 · All activity
+E Run overview,Er1 · Find and confirm open,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er1 · Find and confirm open,Pause run,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,Er1 · Find and confirm open,Preflight,Er0,Er0 · Preflight open
+E Run overview,Er1 · Find and confirm open,Find and confirm,E3,E3 · Pressing it again collapses it
+E Run overview,Er1 · Find and confirm open,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,Er1 · Find and confirm open,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,Er1 · Find and confirm open,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,Er1 · Find and confirm open,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,Er1 · Find and confirm open,Human review,Er6,Er6 · Human review open
+E Run overview,Er2 · Fix attempt 1 open,Runs,F1,F1 · All runs
+E Run overview,Er2 · Fix attempt 1 open,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er2 · Fix attempt 1 open,Review pull request,G1,G1 · All activity
+E Run overview,Er2 · Fix attempt 1 open,View all,G1,G1 · All activity
+E Run overview,Er2 · Fix attempt 1 open,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er2 · Fix attempt 1 open,Pause run,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,Er2 · Fix attempt 1 open,Preflight,Er0,Er0 · Preflight open
+E Run overview,Er2 · Fix attempt 1 open,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,Er2 · Fix attempt 1 open,Fix attempt 1,E3,E3 · Pressing it again collapses it
+E Run overview,Er2 · Fix attempt 1 open,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,Er2 · Fix attempt 1 open,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,Er2 · Fix attempt 1 open,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,Er2 · Fix attempt 1 open,Human review,Er6,Er6 · Human review open
+E Run overview,Er5 · Validate attempt 2 open,Runs,F1,F1 · All runs
+E Run overview,Er5 · Validate attempt 2 open,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er5 · Validate attempt 2 open,Review pull request,G1,G1 · All activity
+E Run overview,Er5 · Validate attempt 2 open,View all,G1,G1 · All activity
+E Run overview,Er5 · Validate attempt 2 open,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er5 · Validate attempt 2 open,Pause run,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,Er5 · Validate attempt 2 open,Preflight,Er0,Er0 · Preflight open
+E Run overview,Er5 · Validate attempt 2 open,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,Er5 · Validate attempt 2 open,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,Er5 · Validate attempt 2 open,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,Er5 · Validate attempt 2 open,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,Er5 · Validate attempt 2 open,Validate attempt 2,E3,E3 · Pressing it again collapses it
+E Run overview,Er5 · Validate attempt 2 open,Human review,Er6,Er6 · Human review open
+E Run overview,Er6 · Human review open,Runs,F1,F1 · All runs
+E Run overview,Er6 · Human review open,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er6 · Human review open,Review pull request,G1,G1 · All activity
+E Run overview,Er6 · Human review open,View all,G1,G1 · All activity
+E Run overview,Er6 · Human review open,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,Er6 · Human review open,Pause run,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,Er6 · Human review open,Preflight,Er0,Er0 · Preflight open
+E Run overview,Er6 · Human review open,Find and confirm,Er1,Er1 · Find and confirm open
+E Run overview,Er6 · Human review open,Fix attempt 1,Er2,Er2 · Fix attempt 1 open
+E Run overview,Er6 · Human review open,Validate attempt 1,E1,E1 · Run opens on the failed step
+E Run overview,Er6 · Human review open,Fix attempt 2,E2,E2 · Pressing a step expands it
+E Run overview,Er6 · Human review open,Validate attempt 2,Er5,Er5 · Validate attempt 2 open
+E Run overview,Er6 · Human review open,Human review,E3,E3 · Pressing it again collapses it
+E Run overview,E4 · Pause run: Paused,Runs,F1,F1 · All runs
+E Run overview,E4 · Pause run: Paused,Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E4 · Pause run: Paused,Review pull request,G1,G1 · All activity
+E Run overview,E4 · Pause run: Paused,View all,G1,G1 · All activity
+E Run overview,E4 · Pause run: Paused,Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,E4 · Pause run: Paused,Resume run,E1,E1 · Run opens on the failed step
+E Run overview,E4 · Pause run: Paused,Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,E4 · Pause run: Paused,Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,E4 · Pause run: Paused,Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,E4 · Pause run: Paused,Validate attempt 1,Epx,"Epx · Paused, all steps closed"
+E Run overview,E4 · Pause run: Paused,Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,E4 · Pause run: Paused,Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,E4 · Pause run: Paused,Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Runs,F1,F1 · All runs
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Review pull request,G1,G1 · All activity
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",View all,G1,G1 · All activity
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Resume run,E2,E2 · Pressing a step expands it
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Fix attempt 2,Epx,"Epx · Paused, all steps closed"
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,"Ep4 · Paused, Fix attempt 2 open",Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Epx · Paused, all steps closed",Runs,F1,F1 · All runs
+E Run overview,"Epx · Paused, all steps closed",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Epx · Paused, all steps closed",Review pull request,G1,G1 · All activity
+E Run overview,"Epx · Paused, all steps closed",View all,G1,G1 · All activity
+E Run overview,"Epx · Paused, all steps closed",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Epx · Paused, all steps closed",Resume run,E3,E3 · Pressing it again collapses it
+E Run overview,"Epx · Paused, all steps closed",Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,"Epx · Paused, all steps closed",Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,"Epx · Paused, all steps closed",Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,"Epx · Paused, all steps closed",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Epx · Paused, all steps closed",Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,"Epx · Paused, all steps closed",Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,"Epx · Paused, all steps closed",Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Ep0 · Paused, Preflight open",Runs,F1,F1 · All runs
+E Run overview,"Ep0 · Paused, Preflight open",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep0 · Paused, Preflight open",Review pull request,G1,G1 · All activity
+E Run overview,"Ep0 · Paused, Preflight open",View all,G1,G1 · All activity
+E Run overview,"Ep0 · Paused, Preflight open",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep0 · Paused, Preflight open",Resume run,Er0,Er0 · Preflight open
+E Run overview,"Ep0 · Paused, Preflight open",Preflight,Epx,"Epx · Paused, all steps closed"
+E Run overview,"Ep0 · Paused, Preflight open",Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,"Ep0 · Paused, Preflight open",Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,"Ep0 · Paused, Preflight open",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Ep0 · Paused, Preflight open",Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,"Ep0 · Paused, Preflight open",Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,"Ep0 · Paused, Preflight open",Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Ep1 · Paused, Find and confirm open",Runs,F1,F1 · All runs
+E Run overview,"Ep1 · Paused, Find and confirm open",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep1 · Paused, Find and confirm open",Review pull request,G1,G1 · All activity
+E Run overview,"Ep1 · Paused, Find and confirm open",View all,G1,G1 · All activity
+E Run overview,"Ep1 · Paused, Find and confirm open",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep1 · Paused, Find and confirm open",Resume run,Er1,Er1 · Find and confirm open
+E Run overview,"Ep1 · Paused, Find and confirm open",Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,"Ep1 · Paused, Find and confirm open",Find and confirm,Epx,"Epx · Paused, all steps closed"
+E Run overview,"Ep1 · Paused, Find and confirm open",Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,"Ep1 · Paused, Find and confirm open",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Ep1 · Paused, Find and confirm open",Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,"Ep1 · Paused, Find and confirm open",Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,"Ep1 · Paused, Find and confirm open",Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Runs,F1,F1 · All runs
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Review pull request,G1,G1 · All activity
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",View all,G1,G1 · All activity
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Resume run,Er2,Er2 · Fix attempt 1 open
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Fix attempt 1,Epx,"Epx · Paused, all steps closed"
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,"Ep2 · Paused, Fix attempt 1 open",Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Runs,F1,F1 · All runs
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Review pull request,G1,G1 · All activity
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",View all,G1,G1 · All activity
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Resume run,Er5,Er5 · Validate attempt 2 open
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Validate attempt 2,Epx,"Epx · Paused, all steps closed"
+E Run overview,"Ep5 · Paused, Validate attempt 2 open",Human review,Ep6,"Ep6 · Paused, Human review open"
+E Run overview,"Ep6 · Paused, Human review open",Runs,F1,F1 · All runs
+E Run overview,"Ep6 · Paused, Human review open",Run settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep6 · Paused, Human review open",Review pull request,G1,G1 · All activity
+E Run overview,"Ep6 · Paused, Human review open",View all,G1,G1 · All activity
+E Run overview,"Ep6 · Paused, Human review open",Settings,D1,D1 · Not checked: Create run blocked
+E Run overview,"Ep6 · Paused, Human review open",Resume run,Er6,Er6 · Human review open
+E Run overview,"Ep6 · Paused, Human review open",Preflight,Ep0,"Ep0 · Paused, Preflight open"
+E Run overview,"Ep6 · Paused, Human review open",Find and confirm,Ep1,"Ep1 · Paused, Find and confirm open"
+E Run overview,"Ep6 · Paused, Human review open",Fix attempt 1,Ep2,"Ep2 · Paused, Fix attempt 1 open"
+E Run overview,"Ep6 · Paused, Human review open",Validate attempt 1,E4,E4 · Pause run: Paused
+E Run overview,"Ep6 · Paused, Human review open",Fix attempt 2,Ep4,"Ep4 · Paused, Fix attempt 2 open"
+E Run overview,"Ep6 · Paused, Human review open",Validate attempt 2,Ep5,"Ep5 · Paused, Validate attempt 2 open"
+E Run overview,"Ep6 · Paused, Human review open",Human review,Epx,"Epx · Paused, all steps closed"
+F Runs,F1 · All runs,New experiment,A1,A1 · New experiment opens Setup
+F Runs,F1 · All runs,Juice Shop · iterative repair,E1,E1 · Run opens on the failed step
+F Runs,F1 · All runs,All,F1,F1 · All runs
+F Runs,F1 · All runs,Active,F2,F2 · Active tab
+F Runs,F1 · All runs,Completed,F3,F3 · Completed tab
+F Runs,F1 · All runs,Failed,F4,F4 · Failed tab
+F Runs,F1 · All runs,run-search field,F5,F5 · Filter by text
+F Runs,F2 · Active tab,New experiment,A1,A1 · New experiment opens Setup
+F Runs,F2 · Active tab,Juice Shop · iterative repair,E1,E1 · Run opens on the failed step
+F Runs,F2 · Active tab,All,F1,F1 · All runs
+F Runs,F2 · Active tab,Active,F2,F2 · Active tab
+F Runs,F2 · Active tab,Completed,F3,F3 · Completed tab
+F Runs,F2 · Active tab,Failed,F4,F4 · Failed tab
+F Runs,F2 · Active tab,run-search field,F5,F5 · Filter by text
+F Runs,F3 · Completed tab,New experiment,A1,A1 · New experiment opens Setup
+F Runs,F3 · Completed tab,All,F1,F1 · All runs
+F Runs,F3 · Completed tab,Active,F2,F2 · Active tab
+F Runs,F3 · Completed tab,Completed,F3,F3 · Completed tab
+F Runs,F3 · Completed tab,Failed,F4,F4 · Failed tab
+F Runs,F3 · Completed tab,run-search field,F5,F5 · Filter by text
+F Runs,F4 · Failed tab,New experiment,A1,A1 · New experiment opens Setup
+F Runs,F4 · Failed tab,All,F1,F1 · All runs
+F Runs,F4 · Failed tab,Active,F2,F2 · Active tab
+F Runs,F4 · Failed tab,Completed,F3,F3 · Completed tab
+F Runs,F4 · Failed tab,Failed,F4,F4 · Failed tab
+F Runs,F4 · Failed tab,run-search field,F5,F5 · Filter by text
+F Runs,F5 · Filter by text,New experiment,A1,A1 · New experiment opens Setup
+F Runs,F5 · Filter by text,All,F1,F1 · All runs
+F Runs,F5 · Filter by text,Active,F2,F2 · Active tab
+F Runs,F5 · Filter by text,Completed,F3,F3 · Completed tab
+F Runs,F5 · Filter by text,Failed,F4,F4 · Failed tab
+F Runs,F5 · Filter by text,run-search field,F6,F6 · Filter with no match
+F Runs,F6 · Filter with no match,New experiment,A1,A1 · New experiment opens Setup
+F Runs,F6 · Filter with no match,All,F1,F1 · All runs
+F Runs,F6 · Filter with no match,Active,F2,F2 · Active tab
+F Runs,F6 · Filter with no match,Completed,F3,F3 · Completed tab
+F Runs,F6 · Filter with no match,Failed,F4,F4 · Failed tab
+F Runs,F6 · Filter with no match,run-search field,F1,F1 · All runs
+G Activity,G1 · All activity,Runs,F1,F1 · All runs
+G Activity,G1 · All activity,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G1 · All activity,All,G1,G1 · All activity
+G Activity,G1 · All activity,Red team,G-red-0,"G-red-0 · Red team, all findings"
+G Activity,G1 · All activity,Blue team,G2,G2 · Blue team filter
+G Activity,G1 · All activity,Validation team,G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,G1 · All activity,System,G-system-0,"G-system-0 · System, all findings"
+G Activity,G1 · All activity,All findings dropdown,G1o,G1o · Finding menu open
+G Activity,G1 · All activity,Run 1 of 3 dropdown,G1r,G1r · Run menu open
+G Activity,G1o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G1o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G1o · Finding menu open,All findings (menu option),G1,G1 · All activity
+G Activity,G1o · Finding menu open,SQL injection (menu option),G3,G3 · Finding filter
+G Activity,G1o · Finding menu open,Broken access control (menu option),G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,G1o · Finding menu open,Path traversal (menu option),G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,G1o · Finding menu open,All findings dropdown,G1,G1 · All activity
+G Activity,G3 · Finding filter,Runs,F1,F1 · All runs
+G Activity,G3 · Finding filter,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G3 · Finding filter,All,G3,G3 · Finding filter
+G Activity,G3 · Finding filter,Red team,G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,G3 · Finding filter,Blue team,G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,G3 · Finding filter,Validation team,G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,G3 · Finding filter,System,G-system-1,"G-system-1 · System, SQL injection"
+G Activity,G3 · Finding filter,SQL injection dropdown,G3o,G3o · Finding menu open
+G Activity,G3o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G3o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G3o · Finding menu open,All findings (menu option),G1,G1 · All activity
+G Activity,G3o · Finding menu open,SQL injection (menu option),G3,G3 · Finding filter
+G Activity,G3o · Finding menu open,Broken access control (menu option),G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,G3o · Finding menu open,Path traversal (menu option),G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,G3o · Finding menu open,SQL injection dropdown,G3,G3 · Finding filter
+G Activity,"G-all-2 · All teams, Broken access control",Runs,F1,F1 · All runs
+G Activity,"G-all-2 · All teams, Broken access control",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-all-2 · All teams, Broken access control",All,G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,"G-all-2 · All teams, Broken access control",Red team,G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,"G-all-2 · All teams, Broken access control",Blue team,G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,"G-all-2 · All teams, Broken access control",Validation team,G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,"G-all-2 · All teams, Broken access control",System,G-system-2,"G-system-2 · System, Broken access control"
+G Activity,"G-all-2 · All teams, Broken access control",Broken access control dropdown,G-all-2o,G-all-2o · Finding menu open
+G Activity,G-all-2o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-all-2o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-all-2o · Finding menu open,All findings (menu option),G1,G1 · All activity
+G Activity,G-all-2o · Finding menu open,SQL injection (menu option),G3,G3 · Finding filter
+G Activity,G-all-2o · Finding menu open,Broken access control (menu option),G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,G-all-2o · Finding menu open,Path traversal (menu option),G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,G-all-2o · Finding menu open,Broken access control dropdown,G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,"G-all-3 · All teams, Path traversal",Runs,F1,F1 · All runs
+G Activity,"G-all-3 · All teams, Path traversal",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-all-3 · All teams, Path traversal",All,G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,"G-all-3 · All teams, Path traversal",Red team,G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,"G-all-3 · All teams, Path traversal",Blue team,G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,"G-all-3 · All teams, Path traversal",Validation team,G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,"G-all-3 · All teams, Path traversal",System,G4,G4 · Filters with no match
+G Activity,"G-all-3 · All teams, Path traversal",Path traversal dropdown,G-all-3o,G-all-3o · Finding menu open
+G Activity,G-all-3o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-all-3o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-all-3o · Finding menu open,All findings (menu option),G1,G1 · All activity
+G Activity,G-all-3o · Finding menu open,SQL injection (menu option),G3,G3 · Finding filter
+G Activity,G-all-3o · Finding menu open,Broken access control (menu option),G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,G-all-3o · Finding menu open,Path traversal (menu option),G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,G-all-3o · Finding menu open,Path traversal dropdown,G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,"G-red-0 · Red team, all findings",Runs,F1,F1 · All runs
+G Activity,"G-red-0 · Red team, all findings",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-red-0 · Red team, all findings",All,G1,G1 · All activity
+G Activity,"G-red-0 · Red team, all findings",Red team,G-red-0,"G-red-0 · Red team, all findings"
+G Activity,"G-red-0 · Red team, all findings",Blue team,G2,G2 · Blue team filter
+G Activity,"G-red-0 · Red team, all findings",Validation team,G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,"G-red-0 · Red team, all findings",System,G-system-0,"G-system-0 · System, all findings"
+G Activity,"G-red-0 · Red team, all findings",All findings dropdown,G-red-0o,G-red-0o · Finding menu open
+G Activity,G-red-0o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-red-0o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-red-0o · Finding menu open,All findings (menu option),G-red-0,"G-red-0 · Red team, all findings"
+G Activity,G-red-0o · Finding menu open,SQL injection (menu option),G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,G-red-0o · Finding menu open,Broken access control (menu option),G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,G-red-0o · Finding menu open,Path traversal (menu option),G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,G-red-0o · Finding menu open,All findings dropdown,G-red-0,"G-red-0 · Red team, all findings"
+G Activity,"G-red-1 · Red team, SQL injection",Runs,F1,F1 · All runs
+G Activity,"G-red-1 · Red team, SQL injection",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-red-1 · Red team, SQL injection",All,G3,G3 · Finding filter
+G Activity,"G-red-1 · Red team, SQL injection",Red team,G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,"G-red-1 · Red team, SQL injection",Blue team,G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,"G-red-1 · Red team, SQL injection",Validation team,G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,"G-red-1 · Red team, SQL injection",System,G-system-1,"G-system-1 · System, SQL injection"
+G Activity,"G-red-1 · Red team, SQL injection",SQL injection dropdown,G-red-1o,G-red-1o · Finding menu open
+G Activity,G-red-1o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-red-1o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-red-1o · Finding menu open,All findings (menu option),G-red-0,"G-red-0 · Red team, all findings"
+G Activity,G-red-1o · Finding menu open,SQL injection (menu option),G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,G-red-1o · Finding menu open,Broken access control (menu option),G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,G-red-1o · Finding menu open,Path traversal (menu option),G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,G-red-1o · Finding menu open,SQL injection dropdown,G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,"G-red-2 · Red team, Broken access control",Runs,F1,F1 · All runs
+G Activity,"G-red-2 · Red team, Broken access control",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-red-2 · Red team, Broken access control",All,G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,"G-red-2 · Red team, Broken access control",Red team,G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,"G-red-2 · Red team, Broken access control",Blue team,G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,"G-red-2 · Red team, Broken access control",Validation team,G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,"G-red-2 · Red team, Broken access control",System,G-system-2,"G-system-2 · System, Broken access control"
+G Activity,"G-red-2 · Red team, Broken access control",Broken access control dropdown,G-red-2o,G-red-2o · Finding menu open
+G Activity,G-red-2o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-red-2o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-red-2o · Finding menu open,All findings (menu option),G-red-0,"G-red-0 · Red team, all findings"
+G Activity,G-red-2o · Finding menu open,SQL injection (menu option),G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,G-red-2o · Finding menu open,Broken access control (menu option),G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,G-red-2o · Finding menu open,Path traversal (menu option),G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,G-red-2o · Finding menu open,Broken access control dropdown,G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,"G-red-3 · Red team, Path traversal",Runs,F1,F1 · All runs
+G Activity,"G-red-3 · Red team, Path traversal",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-red-3 · Red team, Path traversal",All,G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,"G-red-3 · Red team, Path traversal",Red team,G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,"G-red-3 · Red team, Path traversal",Blue team,G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,"G-red-3 · Red team, Path traversal",Validation team,G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,"G-red-3 · Red team, Path traversal",System,G4,G4 · Filters with no match
+G Activity,"G-red-3 · Red team, Path traversal",Path traversal dropdown,G-red-3o,G-red-3o · Finding menu open
+G Activity,G-red-3o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-red-3o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-red-3o · Finding menu open,All findings (menu option),G-red-0,"G-red-0 · Red team, all findings"
+G Activity,G-red-3o · Finding menu open,SQL injection (menu option),G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,G-red-3o · Finding menu open,Broken access control (menu option),G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,G-red-3o · Finding menu open,Path traversal (menu option),G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,G-red-3o · Finding menu open,Path traversal dropdown,G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,G2 · Blue team filter,Runs,F1,F1 · All runs
+G Activity,G2 · Blue team filter,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G2 · Blue team filter,All,G1,G1 · All activity
+G Activity,G2 · Blue team filter,Red team,G-red-0,"G-red-0 · Red team, all findings"
+G Activity,G2 · Blue team filter,Blue team,G2,G2 · Blue team filter
+G Activity,G2 · Blue team filter,Validation team,G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,G2 · Blue team filter,System,G-system-0,"G-system-0 · System, all findings"
+G Activity,G2 · Blue team filter,All findings dropdown,G2o,G2o · Finding menu open
+G Activity,G2o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G2o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G2o · Finding menu open,All findings (menu option),G2,G2 · Blue team filter
+G Activity,G2o · Finding menu open,SQL injection (menu option),G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,G2o · Finding menu open,Broken access control (menu option),G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,G2o · Finding menu open,Path traversal (menu option),G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,G2o · Finding menu open,All findings dropdown,G2,G2 · Blue team filter
+G Activity,"G-blue-1 · Blue team, SQL injection",Runs,F1,F1 · All runs
+G Activity,"G-blue-1 · Blue team, SQL injection",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-blue-1 · Blue team, SQL injection",All,G3,G3 · Finding filter
+G Activity,"G-blue-1 · Blue team, SQL injection",Red team,G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,"G-blue-1 · Blue team, SQL injection",Blue team,G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,"G-blue-1 · Blue team, SQL injection",Validation team,G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,"G-blue-1 · Blue team, SQL injection",System,G-system-1,"G-system-1 · System, SQL injection"
+G Activity,"G-blue-1 · Blue team, SQL injection",SQL injection dropdown,G-blue-1o,G-blue-1o · Finding menu open
+G Activity,G-blue-1o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-blue-1o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-blue-1o · Finding menu open,All findings (menu option),G2,G2 · Blue team filter
+G Activity,G-blue-1o · Finding menu open,SQL injection (menu option),G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,G-blue-1o · Finding menu open,Broken access control (menu option),G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,G-blue-1o · Finding menu open,Path traversal (menu option),G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,G-blue-1o · Finding menu open,SQL injection dropdown,G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,"G-blue-2 · Blue team, Broken access control",Runs,F1,F1 · All runs
+G Activity,"G-blue-2 · Blue team, Broken access control",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-blue-2 · Blue team, Broken access control",All,G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,"G-blue-2 · Blue team, Broken access control",Red team,G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,"G-blue-2 · Blue team, Broken access control",Blue team,G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,"G-blue-2 · Blue team, Broken access control",Validation team,G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,"G-blue-2 · Blue team, Broken access control",System,G-system-2,"G-system-2 · System, Broken access control"
+G Activity,"G-blue-2 · Blue team, Broken access control",Broken access control dropdown,G-blue-2o,G-blue-2o · Finding menu open
+G Activity,G-blue-2o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-blue-2o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-blue-2o · Finding menu open,All findings (menu option),G2,G2 · Blue team filter
+G Activity,G-blue-2o · Finding menu open,SQL injection (menu option),G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,G-blue-2o · Finding menu open,Broken access control (menu option),G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,G-blue-2o · Finding menu open,Path traversal (menu option),G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,G-blue-2o · Finding menu open,Broken access control dropdown,G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,"G-blue-3 · Blue team, Path traversal",Runs,F1,F1 · All runs
+G Activity,"G-blue-3 · Blue team, Path traversal",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-blue-3 · Blue team, Path traversal",All,G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,"G-blue-3 · Blue team, Path traversal",Red team,G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,"G-blue-3 · Blue team, Path traversal",Blue team,G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,"G-blue-3 · Blue team, Path traversal",Validation team,G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,"G-blue-3 · Blue team, Path traversal",System,G4,G4 · Filters with no match
+G Activity,"G-blue-3 · Blue team, Path traversal",Path traversal dropdown,G-blue-3o,G-blue-3o · Finding menu open
+G Activity,G-blue-3o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-blue-3o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-blue-3o · Finding menu open,All findings (menu option),G2,G2 · Blue team filter
+G Activity,G-blue-3o · Finding menu open,SQL injection (menu option),G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,G-blue-3o · Finding menu open,Broken access control (menu option),G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,G-blue-3o · Finding menu open,Path traversal (menu option),G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,G-blue-3o · Finding menu open,Path traversal dropdown,G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,"G-validation-0 · Validation team, all findings",Runs,F1,F1 · All runs
+G Activity,"G-validation-0 · Validation team, all findings",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-validation-0 · Validation team, all findings",All,G1,G1 · All activity
+G Activity,"G-validation-0 · Validation team, all findings",Red team,G-red-0,"G-red-0 · Red team, all findings"
+G Activity,"G-validation-0 · Validation team, all findings",Blue team,G2,G2 · Blue team filter
+G Activity,"G-validation-0 · Validation team, all findings",Validation team,G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,"G-validation-0 · Validation team, all findings",System,G-system-0,"G-system-0 · System, all findings"
+G Activity,"G-validation-0 · Validation team, all findings",All findings dropdown,G-validation-0o,G-validation-0o · Finding menu open
+G Activity,G-validation-0o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-validation-0o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-validation-0o · Finding menu open,All findings (menu option),G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,G-validation-0o · Finding menu open,SQL injection (menu option),G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,G-validation-0o · Finding menu open,Broken access control (menu option),G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,G-validation-0o · Finding menu open,Path traversal (menu option),G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,G-validation-0o · Finding menu open,All findings dropdown,G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,"G-validation-1 · Validation team, SQL injection",Runs,F1,F1 · All runs
+G Activity,"G-validation-1 · Validation team, SQL injection",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-validation-1 · Validation team, SQL injection",All,G3,G3 · Finding filter
+G Activity,"G-validation-1 · Validation team, SQL injection",Red team,G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,"G-validation-1 · Validation team, SQL injection",Blue team,G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,"G-validation-1 · Validation team, SQL injection",Validation team,G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,"G-validation-1 · Validation team, SQL injection",System,G-system-1,"G-system-1 · System, SQL injection"
+G Activity,"G-validation-1 · Validation team, SQL injection",SQL injection dropdown,G-validation-1o,G-validation-1o · Finding menu open
+G Activity,G-validation-1o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-validation-1o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-validation-1o · Finding menu open,All findings (menu option),G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,G-validation-1o · Finding menu open,SQL injection (menu option),G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,G-validation-1o · Finding menu open,Broken access control (menu option),G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,G-validation-1o · Finding menu open,Path traversal (menu option),G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,G-validation-1o · Finding menu open,SQL injection dropdown,G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,"G-validation-2 · Validation team, Broken access control",Runs,F1,F1 · All runs
+G Activity,"G-validation-2 · Validation team, Broken access control",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-validation-2 · Validation team, Broken access control",All,G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,"G-validation-2 · Validation team, Broken access control",Red team,G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,"G-validation-2 · Validation team, Broken access control",Blue team,G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,"G-validation-2 · Validation team, Broken access control",Validation team,G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,"G-validation-2 · Validation team, Broken access control",System,G-system-2,"G-system-2 · System, Broken access control"
+G Activity,"G-validation-2 · Validation team, Broken access control",Broken access control dropdown,G-validation-2o,G-validation-2o · Finding menu open
+G Activity,G-validation-2o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-validation-2o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-validation-2o · Finding menu open,All findings (menu option),G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,G-validation-2o · Finding menu open,SQL injection (menu option),G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,G-validation-2o · Finding menu open,Broken access control (menu option),G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,G-validation-2o · Finding menu open,Path traversal (menu option),G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,G-validation-2o · Finding menu open,Broken access control dropdown,G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,"G-validation-3 · Validation team, Path traversal",Runs,F1,F1 · All runs
+G Activity,"G-validation-3 · Validation team, Path traversal",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-validation-3 · Validation team, Path traversal",All,G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,"G-validation-3 · Validation team, Path traversal",Red team,G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,"G-validation-3 · Validation team, Path traversal",Blue team,G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,"G-validation-3 · Validation team, Path traversal",Validation team,G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,"G-validation-3 · Validation team, Path traversal",System,G4,G4 · Filters with no match
+G Activity,"G-validation-3 · Validation team, Path traversal",Path traversal dropdown,G-validation-3o,G-validation-3o · Finding menu open
+G Activity,G-validation-3o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-validation-3o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-validation-3o · Finding menu open,All findings (menu option),G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,G-validation-3o · Finding menu open,SQL injection (menu option),G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,G-validation-3o · Finding menu open,Broken access control (menu option),G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,G-validation-3o · Finding menu open,Path traversal (menu option),G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,G-validation-3o · Finding menu open,Path traversal dropdown,G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,"G-system-0 · System, all findings",Runs,F1,F1 · All runs
+G Activity,"G-system-0 · System, all findings",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-system-0 · System, all findings",All,G1,G1 · All activity
+G Activity,"G-system-0 · System, all findings",Red team,G-red-0,"G-red-0 · Red team, all findings"
+G Activity,"G-system-0 · System, all findings",Blue team,G2,G2 · Blue team filter
+G Activity,"G-system-0 · System, all findings",Validation team,G-validation-0,"G-validation-0 · Validation team, all findings"
+G Activity,"G-system-0 · System, all findings",System,G-system-0,"G-system-0 · System, all findings"
+G Activity,"G-system-0 · System, all findings",All findings dropdown,G-system-0o,G-system-0o · Finding menu open
+G Activity,G-system-0o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-system-0o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-system-0o · Finding menu open,All findings (menu option),G-system-0,"G-system-0 · System, all findings"
+G Activity,G-system-0o · Finding menu open,SQL injection (menu option),G-system-1,"G-system-1 · System, SQL injection"
+G Activity,G-system-0o · Finding menu open,Broken access control (menu option),G-system-2,"G-system-2 · System, Broken access control"
+G Activity,G-system-0o · Finding menu open,Path traversal (menu option),G4,G4 · Filters with no match
+G Activity,G-system-0o · Finding menu open,All findings dropdown,G-system-0,"G-system-0 · System, all findings"
+G Activity,"G-system-1 · System, SQL injection",Runs,F1,F1 · All runs
+G Activity,"G-system-1 · System, SQL injection",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-system-1 · System, SQL injection",All,G3,G3 · Finding filter
+G Activity,"G-system-1 · System, SQL injection",Red team,G-red-1,"G-red-1 · Red team, SQL injection"
+G Activity,"G-system-1 · System, SQL injection",Blue team,G-blue-1,"G-blue-1 · Blue team, SQL injection"
+G Activity,"G-system-1 · System, SQL injection",Validation team,G-validation-1,"G-validation-1 · Validation team, SQL injection"
+G Activity,"G-system-1 · System, SQL injection",System,G-system-1,"G-system-1 · System, SQL injection"
+G Activity,"G-system-1 · System, SQL injection",SQL injection dropdown,G-system-1o,G-system-1o · Finding menu open
+G Activity,G-system-1o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-system-1o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-system-1o · Finding menu open,All findings (menu option),G-system-0,"G-system-0 · System, all findings"
+G Activity,G-system-1o · Finding menu open,SQL injection (menu option),G-system-1,"G-system-1 · System, SQL injection"
+G Activity,G-system-1o · Finding menu open,Broken access control (menu option),G-system-2,"G-system-2 · System, Broken access control"
+G Activity,G-system-1o · Finding menu open,Path traversal (menu option),G4,G4 · Filters with no match
+G Activity,G-system-1o · Finding menu open,SQL injection dropdown,G-system-1,"G-system-1 · System, SQL injection"
+G Activity,"G-system-2 · System, Broken access control",Runs,F1,F1 · All runs
+G Activity,"G-system-2 · System, Broken access control",Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,"G-system-2 · System, Broken access control",All,G-all-2,"G-all-2 · All teams, Broken access control"
+G Activity,"G-system-2 · System, Broken access control",Red team,G-red-2,"G-red-2 · Red team, Broken access control"
+G Activity,"G-system-2 · System, Broken access control",Blue team,G-blue-2,"G-blue-2 · Blue team, Broken access control"
+G Activity,"G-system-2 · System, Broken access control",Validation team,G-validation-2,"G-validation-2 · Validation team, Broken access control"
+G Activity,"G-system-2 · System, Broken access control",System,G-system-2,"G-system-2 · System, Broken access control"
+G Activity,"G-system-2 · System, Broken access control",Broken access control dropdown,G-system-2o,G-system-2o · Finding menu open
+G Activity,G-system-2o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G-system-2o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G-system-2o · Finding menu open,All findings (menu option),G-system-0,"G-system-0 · System, all findings"
+G Activity,G-system-2o · Finding menu open,SQL injection (menu option),G-system-1,"G-system-1 · System, SQL injection"
+G Activity,G-system-2o · Finding menu open,Broken access control (menu option),G-system-2,"G-system-2 · System, Broken access control"
+G Activity,G-system-2o · Finding menu open,Path traversal (menu option),G4,G4 · Filters with no match
+G Activity,G-system-2o · Finding menu open,Broken access control dropdown,G-system-2,"G-system-2 · System, Broken access control"
+G Activity,G4 · Filters with no match,Runs,F1,F1 · All runs
+G Activity,G4 · Filters with no match,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G4 · Filters with no match,All,G-all-3,"G-all-3 · All teams, Path traversal"
+G Activity,G4 · Filters with no match,Red team,G-red-3,"G-red-3 · Red team, Path traversal"
+G Activity,G4 · Filters with no match,Blue team,G-blue-3,"G-blue-3 · Blue team, Path traversal"
+G Activity,G4 · Filters with no match,Validation team,G-validation-3,"G-validation-3 · Validation team, Path traversal"
+G Activity,G4 · Filters with no match,System,G4,G4 · Filters with no match
+G Activity,G4 · Filters with no match,Path traversal dropdown,G4o,G4o · Finding menu open
+G Activity,G4o · Finding menu open,Runs,F1,F1 · All runs
+G Activity,G4o · Finding menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G4o · Finding menu open,All findings (menu option),G-system-0,"G-system-0 · System, all findings"
+G Activity,G4o · Finding menu open,SQL injection (menu option),G-system-1,"G-system-1 · System, SQL injection"
+G Activity,G4o · Finding menu open,Broken access control (menu option),G-system-2,"G-system-2 · System, Broken access control"
+G Activity,G4o · Finding menu open,Path traversal (menu option),G4,G4 · Filters with no match
+G Activity,G4o · Finding menu open,Path traversal dropdown,G4,G4 · Filters with no match
+G Activity,G1r · Run menu open,Runs,F1,F1 · All runs
+G Activity,G1r · Run menu open,Run 1 of 3,E1,E1 · Run opens on the failed step
+G Activity,G1r · Run menu open,Run 1 of 3 (menu option),G1,G1 · All activity
+G Activity,G1r · Run menu open,Run 1 of 3 dropdown,G1,G1 · All activity
+H Feedback loop,H1 · Write tab,View all activity,G1,G1 · All activity
+H Feedback loop,H1 · Write tab,Write,H1,H1 · Write tab
+H Feedback loop,H1 · Write tab,Preview,H2,H2 · Preview tab
+H Feedback loop,H1 · Write tab,Restore,H5,H5 · Restore version 1
+H Feedback loop,H1 · Write tab,guidance field,H3,H3 · Text edited: Save enabled
+H Feedback loop,H1 · Write tab,Juice Shop · iterative repair · Run 1 of 3 dropdown,H1r,H1r · Run menu open
+H Feedback loop,H2 · Preview tab,View all activity,G1,G1 · All activity
+H Feedback loop,H2 · Preview tab,Write,H1,H1 · Write tab
+H Feedback loop,H2 · Preview tab,Preview,H2,H2 · Preview tab
+H Feedback loop,H2 · Preview tab,Restore,H5,H5 · Restore version 1
+H Feedback loop,H3 · Text edited: Save enabled,View all activity,G1,G1 · All activity
+H Feedback loop,H3 · Text edited: Save enabled,Write,H3,H3 · Text edited: Save enabled
+H Feedback loop,H3 · Text edited: Save enabled,Preview,H3p,"H3p · Unsaved edit, Preview tab"
+H Feedback loop,H3 · Text edited: Save enabled,Save as version 3,H4,H4 · Saved as version 3
+H Feedback loop,H3 · Text edited: Save enabled,Restore,H5,H5 · Restore version 1
+H Feedback loop,"H3p · Unsaved edit, Preview tab",View all activity,G1,G1 · All activity
+H Feedback loop,"H3p · Unsaved edit, Preview tab",Write,H3,H3 · Text edited: Save enabled
+H Feedback loop,"H3p · Unsaved edit, Preview tab",Preview,H3p,"H3p · Unsaved edit, Preview tab"
+H Feedback loop,"H3p · Unsaved edit, Preview tab",Save as version 3,H4,H4 · Saved as version 3
+H Feedback loop,"H3p · Unsaved edit, Preview tab",Restore,H5,H5 · Restore version 1
+H Feedback loop,H4 · Saved as version 3,View all activity,G1,G1 · All activity
+H Feedback loop,H4 · Saved as version 3,Write,H4,H4 · Saved as version 3
+H Feedback loop,H4 · Saved as version 3,Preview,H4p,"H4p · Version 3 saved, Preview tab"
+H Feedback loop,"H4p · Version 3 saved, Preview tab",View all activity,G1,G1 · All activity
+H Feedback loop,"H4p · Version 3 saved, Preview tab",Write,H4,H4 · Saved as version 3
+H Feedback loop,"H4p · Version 3 saved, Preview tab",Preview,H4p,"H4p · Version 3 saved, Preview tab"
+H Feedback loop,H5 · Restore version 1,View all activity,G1,G1 · All activity
+H Feedback loop,H5 · Restore version 1,Write,H5,H5 · Restore version 1
+H Feedback loop,H5 · Restore version 1,Preview,H5p,"H5p · Version 1 loaded, Preview tab"
+H Feedback loop,H5 · Restore version 1,Save as version 3,H6,H6 · Restored text saved as version 3
+H Feedback loop,"H5p · Version 1 loaded, Preview tab",View all activity,G1,G1 · All activity
+H Feedback loop,"H5p · Version 1 loaded, Preview tab",Write,H5,H5 · Restore version 1
+H Feedback loop,"H5p · Version 1 loaded, Preview tab",Preview,H5p,"H5p · Version 1 loaded, Preview tab"
+H Feedback loop,"H5p · Version 1 loaded, Preview tab",Save as version 3,H6,H6 · Restored text saved as version 3
+H Feedback loop,H6 · Restored text saved as version 3,View all activity,G1,G1 · All activity
+H Feedback loop,H6 · Restored text saved as version 3,Write,H6,H6 · Restored text saved as version 3
+H Feedback loop,H6 · Restored text saved as version 3,Preview,H6p,"H6p · Restored text saved, Preview tab"
+H Feedback loop,"H6p · Restored text saved, Preview tab",View all activity,G1,G1 · All activity
+H Feedback loop,"H6p · Restored text saved, Preview tab",Write,H6,H6 · Restored text saved as version 3
+H Feedback loop,"H6p · Restored text saved, Preview tab",Preview,H6p,"H6p · Restored text saved, Preview tab"
+H Feedback loop,H1r · Run menu open,View all activity,G1,G1 · All activity
+H Feedback loop,H1r · Run menu open,Juice Shop · iterative repair · Run 1 of 3 (menu option),H1,H1 · Write tab
+H Feedback loop,H1r · Run menu open,Juice Shop · iterative repair · Run 1 of 3 dropdown,H1,H1 · Write tab
+I Settings,I1 · All models on,GPT-6 LunaCloud OpenAI switch,I2,I2 · Switching a model off
+I Settings,I2 · Switching a model off,GPT-6 LunaCloud OpenAI switch,I1,I1 · All models on
