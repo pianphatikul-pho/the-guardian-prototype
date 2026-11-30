@@ -43,7 +43,13 @@ export function runWhen(run) {
 export const FINDING_STATUS = {
   confirming: ['Confirming', 'accent'], queued: ['Queued', 'default'], repairing: ['Repairing', 'accent'],
   awaiting: ['Awaiting review', 'attention'], fixed: ['Fixed', 'success'], unresolved: ['Unresolved', 'danger'],
+  not_confirmed: ['Not reproducible', 'default'],
 };
+const COUNTED = (f) => f.status !== 'confirming' && f.status !== 'not_confirmed';
+// Descriptive text for a finding: on the record (backend runs) or from the sample catalogue (demo).
+export const findingInfo = (f) => (f && (f.info || VULNS[f.key])) || { exploit: '', confirmLines: [], variants: [], request: '', response: '' };
+// A team's token limit for one vulnerability, or null when nothing limits it.
+export const teamLimit = (exp, team) => { const n = Number(exp && exp.limits && exp.limits.tokens && exp.limits.tokens[team]); return n > 0 ? n : null; };
 
 // "GPT-6 Astra · Codex CLI · Extra high"
 export function modelLine(s, pick) {
@@ -66,7 +72,7 @@ export function sortedRuns(s) {
 }
 
 export function runCounts(s, run) {
-  const fs = runFindings(s, run.id).filter((f) => f.status !== 'confirming');
+  const fs = runFindings(s, run.id).filter(COUNTED);
   return {
     found: fs.length,
     fixed: fs.filter((f) => f.status === 'awaiting' || f.status === 'fixed').length,
@@ -78,7 +84,7 @@ export function runCounts(s, run) {
 export function runMetrics(s, run) {
   const exp = getExp(s, run);
   const all = runFindings(s, run.id);
-  const fs = all.filter((f) => f.status !== 'confirming');
+  const fs = all.filter(COUNTED);
   const validated = s.patches.filter((p) => p.runId === run.id && p.checks);
   const repaired = fs.filter((f) => f.status === 'awaiting' || f.status === 'fixed').length;
   let fTotal = 0, fPassed = 0, regressions = 0;
@@ -90,6 +96,15 @@ export function runMetrics(s, run) {
   all.forEach((f) => TEAMS.forEach((t) => { tokens[t] += f.usage[t] || 0; }));
   const total = tokens.red + tokens.blue + tokens.validation;
   const cost = TEAMS.reduce((acc, t) => { const m = getModel(s, exp.models[t].id); return acc + (tokens[t] * ((m && m.price) || 0)) / 1e6; }, 0);
+  const sum = run.summary; // the backend's own measures (Chapter 3, section 5), when connected
+  if (sum) {
+    return {
+      findings: fs.length, repaired: repaired, merged: sum.merged_repairs != null ? sum.merged_repairs : fs.filter((f) => f.status === 'fixed').length,
+      unresolved: fs.filter((f) => f.status === 'unresolved').length,
+      repairRate: sum.repair_rate, functionalRate: sum.functional_pass_rate_after, regressions: (sum.functional_regressions || []).length,
+      validations: validated.length, timeMs: (sum.active_seconds || 0) * 1000, tokens: sum.total_tokens || total, tokensByTeam: tokens, cost: sum.cost_usd != null ? sum.cost_usd : cost,
+    };
+  }
   return {
     findings: fs.length, repaired, merged: fs.filter((f) => f.status === 'fixed').length,
     unresolved: fs.filter((f) => f.status === 'unresolved').length,
@@ -148,7 +163,11 @@ export function jobsFor(s, run, f) {
   }
 
   if (f) {
-    const v = VULNS[f.key];
+    const v = findingInfo(f);
+    if (f.status === 'not_confirmed') {
+      push('find', 'Find and confirm', 'Red team', 'failed', null, [['Not reproducible on the unpatched application: saved in the test report', '']]);
+      return jobs;
+    }
     if (f.status === 'confirming' || (f.status === 'unresolved' && !f.find)) {
       const now = st && st.findingId === f.id && st.kind === 'find';
       push('find', 'Find and confirm', 'Red team', now ? 'active' : 'failed', f.timeMs, now ? [['Probing ' + f.endpoint, ''], ['Trying exploit variants', '']] : [['Stopped before the exploit was confirmed', 'bad']]);
@@ -164,7 +183,7 @@ export function jobsFor(s, run, f) {
     return jobs;
   }
 
-  const v = VULNS[f.key];
+  const v = findingInfo(f);
   const patches = s.patches.filter((p) => p.findingId === f.id).sort((a, b) => a.attempt - b.attempt);
   const prs = s.prs.filter((p) => p.findingId === f.id);
   patches.forEach((p) => {
@@ -176,7 +195,7 @@ export function jobsFor(s, run, f) {
 
     if (p.stage === 'fixing') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Starts when fix attempt ' + n + ' is ready', '']]);
     else if (stoppedInFix) push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Not run', '']]);
-    else if (p.stage === 'validating') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'active', p.valMs, [['Re-running the original exploit', ''], ['Trying ' + v.variants.length + ' new exploit variants', ''], ['Running functional and held-out checks', '']]);
+    else if (p.stage === 'validating') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'active', p.valMs, [['Re-running the original exploit', ''], ['Trying ' + (v.variants || []).length + ' new exploit variants', ''], ['Running functional and held-out checks', '']]);
     else if (p.stage === 'stopped') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'failed', p.valMs, [['Stopped: a limit was reached before validation finished', 'bad']]);
     else push('val' + n, 'Validate attempt ' + n, 'Validation team', p.stage === 'passed' ? 'done' : 'failed', p.valMs, checkLines(p));
 
@@ -217,7 +236,7 @@ export function teamStates(s, run, f) {
   out.validation = st && f && st.kind === 'validate' && st.findingId === f.id ? working() : patches.some((p) => p.stage === 'passed') ? done : waiting;
   if (run.status === 'stopped' && f) {
     const exp = getExp(s, run);
-    TEAMS.forEach((t) => { if ((f.usage[t] || 0) >= Number(exp.limits.tokens[t])) out[t] = ['Limit reached', 'danger']; });
+    TEAMS.forEach((t) => { const lim = teamLimit(exp, t); if (lim && (f.usage[t] || 0) >= lim) out[t] = ['Limit reached', 'danger']; });
   }
   return out;
 }

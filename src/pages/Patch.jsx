@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../store/store.jsx';
 import { getPatch, getRun, getExp, getFinding, runTitle, maxAttempts } from '../store/selectors.js';
-import { Box, Button, DataLabel, Empty, KV, Label, Layout, PageHead, Side, SideSection } from '../components/ui.jsx';
+import { Box, Button, Empty, KV, Label, Layout, PageHead, Side, SideSection, SourceLabel } from '../components/ui.jsx';
 import { DiffView, ChecksView } from '../components/Review.jsx';
 import { fmtNum, fmtDur } from '../format.js';
 
@@ -24,7 +24,7 @@ export default function Patch({ patchId, tab }) {
         crumbs={[['Runs', '#/runs'], [runTitle(state, run), '#/run/' + run.id], ['Activity', '#/activity'], ['Fix attempt ' + p.attempt]]}
         title={'Fix attempt ' + p.attempt + ' · ' + f.kind}
         titleExtra={<Label tone={stTone}>{stText}</Label>}
-        sub={<><span>{p.summary}</span><DataLabel sample={run.sample} simulated={!run.sample} /></>}
+        sub={<><span>{p.summary}</span><SourceLabel item={run} /></>}
         actions={pr ? <Button href={'#/pr/' + pr.id} icon="pr">{'Pull request #' + pr.number}</Button> : null}
       />
       <Layout
@@ -32,8 +32,8 @@ export default function Patch({ patchId, tab }) {
           <div className="stack">
             <Box>
               <div role="tablist" aria-label="Fix attempt" className="tabs" style={{ borderRadius: 6 }}>
-                <a role="tab" className="tab plain" aria-selected={tab === 'diff'} href={base} style={{ color: '#1F2328' }}>Diff</a>
-                <a role="tab" className="tab plain" aria-selected={tab === 'tests'} href={base + '/tests'} style={{ color: '#1F2328' }}>Test results</a>
+                <a role="tab" className="tab plain" aria-selected={tab === 'diff'} href={base} style={{ color: 'var(--label)' }}>Diff</a>
+                <a role="tab" className="tab plain" aria-selected={tab === 'tests'} href={base + '/tests'} style={{ color: 'var(--label)' }}>Test results</a>
               </div>
             </Box>
             {tab === 'tests' ? <ChecksView patch={p} title="Test results" /> : <DiffView patch={p} />}
@@ -49,8 +49,10 @@ export default function Patch({ patchId, tab }) {
             <SideSection title="Attempt">
               <KV rows={[
                 ['Attempt', p.attempt + ' of ' + maxAttempts(exp)],
-                ['Fix time', fmtDur(p.fixMs)],
-                ['Fix tokens', fmtNum(p.fixTokens)],
+                [run.remote ? 'Attempt time' : 'Fix time', p.fixMs != null ? fmtDur(p.fixMs) : '–'],
+                ['Fix tokens', p.fixTokens != null ? fmtNum(p.fixTokens) : '–'],
+                p.branch ? ['Branch', p.branch.split('/').pop()] : null,
+                p.finalPassed != null ? ['Final evaluation', p.finalPassed ? 'Passed' : 'Failed'] : null,
                 ['Validation time', p.valMs ? fmtDur(p.valMs) : '–'],
                 ['Validation tokens', p.valTokens ? fmtNum(p.valTokens) : '–'],
               ]} />

@@ -4,7 +4,7 @@ import { Dot, Select } from './ui.jsx';
 import { TEAM } from '../theme.js';
 
 // One row of the "Team models" box: team name, model dropdown (grouped, filterable), and effort or sampling.
-export default function ModelPicker({ team, models, value, effort, open, onToggle, onClose, onPick, onEffort }) {
+export default function ModelPicker({ team, models, value, effort, open, onToggle, onClose, onPick, onEffort, isDisabled, fixedEffort }) {
   const t = TEAM[team];
   const [query, setQuery] = useState('');
   const ref = useRef(null);
@@ -41,9 +41,9 @@ export default function ModelPicker({ team, models, value, effort, open, onToggl
         <span id={team + '-model-label'} className="sr-only">{t.name + ' model'}</span>
         <button type="button" className="trigger" aria-haspopup="true" aria-expanded={open ? 'true' : 'false'} aria-labelledby={team + '-model-label ' + team + '-model-value'} onClick={onToggle}>
           <Icon name="cpu" style={{ flex: 'none' }} />
-          <span id={team + '-model-value'} className="trigger-name" style={{ fontWeight: model ? 500 : 400, color: model ? '#25292E' : '#59636E' }}>{model ? model.name : 'Select a model'}</span>
+          <span id={team + '-model-value'} className="trigger-name" style={{ fontWeight: model ? 500 : 400, color: model ? 'var(--label)' : 'var(--label-2)' }}>{model ? model.name : 'Select a model'}</span>
           <span className="trigger-sub">{model ? model.provider + ' · ' + model.via + (model.local ? ' · Local' : '') : ''}</span>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}><path d="M4.75 6.5h6.5L8 10z" fill="#59636E" /></svg>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}><path d="M4.75 6.5h6.5L8 10z" fill="var(--label-2)" /></svg>
         </button>
         {open ? (
           <div className="menu">
@@ -63,14 +63,17 @@ export default function ModelPicker({ team, models, value, effort, open, onToggl
               {groups.map((g) => (
                 <React.Fragment key={g.label}>
                   <div className="menu-group">{g.label}</div>
-                  {g.items.map((m) => (
-                    <label className="menu-item" key={m.id}>
-                      <input type="radio" name={team + '-model'} value={m.id} checked={m.id === value} onChange={() => onPick(m.id)} onClick={() => onPick(m.id)} />
-                      <span style={{ flex: 'none', width: 16, height: 16, display: 'flex' }}>{m.id === value ? <Icon name="check" color="#1F2328" /> : null}</span>
+                  {g.items.map((m) => {
+                    const off = isDisabled ? isDisabled(m) : false;
+                    return (
+                    <label className={'menu-item' + (off ? ' off' : '')} key={m.id} title={off ? (m.mock ? 'The mock model only works with the simulated target' : m.availability || 'Not available') : undefined}>
+                      <input type="radio" name={team + '-model'} value={m.id} checked={m.id === value} disabled={off} onChange={() => !off && onPick(m.id)} onClick={() => !off && onPick(m.id)} />
+                      <span style={{ flex: 'none', width: 16, height: 16, display: 'flex' }}>{m.id === value ? <Icon name="check" color="var(--label)" /> : null}</span>
                       <span className="grow" style={{ fontWeight: m.id === value ? 600 : 400 }}>{m.name}</span>
-                      <span className="small muted" style={{ flex: 'none' }}>{m.local ? 'Local' : 'Cloud'}</span>
+                      <span className="small muted" style={{ flex: 'none' }}>{off ? 'Not available' : m.mock ? 'Simulation' : m.local ? 'Local' : 'Cloud'}</span>
                     </label>
-                  ))}
+                    );
+                  })}
                 </React.Fragment>
               ))}
               {groups.length === 0 ? <p className="p0 muted" style={{ padding: 16 }}>No models found</p> : null}
@@ -79,7 +82,8 @@ export default function ModelPicker({ team, models, value, effort, open, onToggl
         ) : null}
       </div>
       <div className="pick-extra">
-        {model && !model.local ? (
+        {model && !model.local && fixedEffort ? <span className="small muted">{({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high' })[model.effort] || 'Default'} effort</span> : null}
+        {model && !model.local && !fixedEffort ? (
           <>
             <label htmlFor={team + '-effort'} className="sr-only">{t.name + ' reasoning effort'}</label>
             <Select id={team + '-effort'} value={effort} onChange={(e) => onEffort(e.target.value)}>

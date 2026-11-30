@@ -4,8 +4,11 @@ The Guardian is a senior project at MUIC (AI-assisted security testing and appli
 AI agents attack a live web app, patch what they find, re-test the patch, and send passing patches to a
 human for review. This repo is the **researcher's dashboard** for configuring and watching those experiments.
 
-It is a **working prototype**: one shared store, a simulated runner, human review of pull requests, and
-settings that drive the app (all of `docs/PROTOTYPE_BRIEF.md`). It is responsive from 320 px phones to wide monitors.
+It is a **working prototype** with two data sources, chosen in Settings → Runner:
+- **Demo simulation**: a seeded, in-browser simulation (nothing leaves the browser).
+- **Guardian backend**: the main Guardian project (a separate `guardian/` repository; `guardian serve`, FastAPI on port 8000). The dashboard
+  polls it every 2 s and sends actions (create runs, pause, stop, review, save instructions) to its API.
+It follows Apple's design language (macOS look, light and dark) and is responsive from 320 px phones to wide monitors.
 
 ## Commands
 - `npm install`: install dependencies
@@ -18,32 +21,38 @@ settings that drive the app (all of `docs/PROTOTYPE_BRIEF.md`). It is responsive
 ## Stack
 - React 18 + Vite 5, plain JavaScript (`.jsx`). No TypeScript, no CSS framework, no router library.
 - Routing: hash routes in `src/App.jsx` (`#/runs`, `#/new`, `#/new/models`, `#/new/limits`, `#/new/review`,
-  `#/run/:id`, `#/run/:id/settings`, `#/pr/:id`, `#/patch/:id[/tests]`, `#/evidence/:id`, `#/activity`, `#/feedback`, `#/settings`).
+  `#/run/:id`, `#/run/:id/settings`, `#/pr/:id`, `#/patch/:id[/tests]`, `#/evidence/:id`, `#/activity`, `#/tokens`,
+  `#/feedback`, `#/settings`).
+- `vite.config.js` proxies `/api` to `GUARDIAN_URL` (default `http://127.0.0.1:8000`) for `npm run dev` and `npm run preview`.
 
 ## How the code is laid out
 - `src/pages/*.jsx`: one function component per page, reading from the store with `useStore()`.
 - `src/components/`: shared pieces. `ui.jsx` (Button, Label, Counter, Box, Side/SideSection, KV, DL, PageHead,
-  Layout, Select, SearchInput, NumberStepper, Switch, FilterTabs, Bar, Flash, Dialog), `Header.jsx`,
-  `ModelPicker.jsx`, `Review.jsx` (diff and test evidence), `Icon.jsx`.
-- `src/theme.js`: colours and team metadata. `src/styles.css`: all styles as classes, with the responsive rules.
-  Desktop values match `docs/design/` at 1440 px; breakpoints are 480, 640, 768, 1012 and 1800 px.
-  Prefer classes in `styles.css` over inline styles: media queries cannot reach inline styles.
-- `src/store/`: `store.jsx` (context + reducer, saved to `localStorage`, `{type:'reset'}` restores the seed),
-  `seed.js` (starting sample data, bump `VERSION` when its shape changes), `selectors.js` (labels, metrics, job lists).
-- `src/api/`: the runner. `index.js` is the API the pages call; `simulator.js` is the seeded, timer-driven
-  simulation (pure functions on a cloned state); `catalog.js` holds the sample vulnerabilities and diffs.
+  Layout, Select, SearchInput, NumberStepper, Switch, FilterTabs (segmented control), Bar, Flash, Dialog,
+  DataLabel/SourceLabel), `Header.jsx` (glass sidebar, phone top bar and tab bar), `ModelPicker.jsx`,
+  `Review.jsx` (diff and test evidence), `Icon.jsx`.
+- `src/theme.js`: team metadata, colours as CSS variables. `src/styles.css`: all styles as classes, light and dark
+  (prefers-color-scheme), with the responsive rules. Breakpoints: 480, 640, 768 (phone layout below), 1100 (icon
+  sidebar below), 1240 (page sidebars) and 1800 px. Prefer classes and CSS variables over inline hex colours.
+- `src/store/`: `store.jsx` (context + reducer, saved to `localStorage`, `{type:'reset'}` restores the seed; in
+  connected mode it polls the backend and exposes its data in the same shape), `seed.js` (starting sample data,
+  bump `VERSION` when its shape changes), `selectors.js` (labels, metrics, job lists).
+- `src/api/`: `index.js` is the API the pages call (demo or backend); `guardian.js` is the HTTP client and the
+  translation from backend records to the dashboard's shape; `simulator.js` is the seeded demo simulation, including
+  a token ledger; `catalog.js` holds the sample vulnerabilities and diffs.
 
 ## Design rules (keep these)
-- Page background `#F2F4F7`. Content sits on white cards (`#FFFFFF`, 1px border `#D1D9E0`, 6px corners). The header is white.
-- Text `#1F2328`; secondary text `#59636E`; links/accent `#0969DA`; primary button `#1F883D`;
-  success `#1A7F37`; attention `#9A6700`; danger `#D1242F`.
-- Team colours: red team `#CF222E`, blue team `#0969DA`, validation team `#1A7F37`.
-- Font: system stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif`), 14px body.
-- Controls are 32px tall. Dropdowns use a custom caret 10px from the right edge.
-- Look and feel follows GitHub's Primer style: compact, practical, little decoration, no gradients.
-- Reference screenshots of every page and every state are in `docs/design/` (`pages/`, `cases/`, `flow-map.png`).
-  Compare against them when changing any screen.
-- Invented data shows a "Sample data" label. Keep that honest: label anything simulated.
+- Apple Human Interface Guidelines, macOS look: a glass sidebar and a glass content panel on a soft gradient
+  backdrop; iOS-style top bar and bottom tab bar on phones. Light and dark follow the system setting.
+- Colours are Apple system colours through CSS variables (`--accent`, `--green`, `--red`, `--orange`, `--label`,
+  `--label-2`, `--sep`, `--fill` …). Status text uses the darker `--*-text` variants in light mode.
+- Team colours: red team `--red` (systemRed), blue team `--blue` (systemBlue), validation team `--green` (systemGreen).
+- Font: the system stack (SF Pro on Apple devices), 14px body, large titles 28px bold.
+- Controls are 30px tall with 8px corners; cards have 12px corners and hairline separators; labels are tinted capsules;
+  filters and tabs are segmented controls.
+- `docs/design/` shows the earlier Primer-style design: layouts and flows still apply, the colours and chrome do not.
+- Label data honestly: "Sample data" / "Simulated" in demo mode, "Guardian backend" (and "Simulated target")
+  for backend data.
 
 ## Product rules (from the advisors)
 - The user picks the model for each team (red, blue, validation) and sets the token and time limits; nothing is predefined.
@@ -52,8 +61,10 @@ settings that drive the app (all of `docs/PROTOTYPE_BRIEF.md`). It is responsive
 - The run page shows a short activity summary; the Activity page has the full detail.
 
 ## Safety
-- The browser app must never call real models or attack anything. Real work happens in a separate runner,
-  reached later through an API. Until then, use a clearly labelled simulation.
+- The browser app never calls models or attacks anything itself. Real work happens in the Guardian backend, which
+  only targets loopback or private addresses. Demo mode is a clearly labelled simulation.
+- When testing against the backend, use the mock model with the simulated target, and point the backend at a
+  scratch database (`GUARDIAN_DATABASE_URL`) so research records in `data/guardian.db` are not touched.
 
 ## Docs
 - `docs/PROTOTYPE_BRIEF.md`: what to build next, with acceptance checks.

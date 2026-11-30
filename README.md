@@ -1,12 +1,15 @@
 # The Guardian – dashboard (React + Vite)
 
-A working prototype of The Guardian researcher dashboard, in the grey and white theme.
-Everything is connected through one data store: creating an experiment adds its runs, a **simulated runner**
-moves each run through its steps, pull requests can be reviewed, and settings change the rest of the app.
-Nothing calls a real model or attacks anything. Simulated and invented data are labelled on every page.
+The researcher dashboard for The Guardian, in Apple's design language (macOS look, light and dark mode).
+It works in two ways, chosen in **Settings → Runner**:
 
-The layout is responsive: it works from 320 px phones through tablets to wide monitors
-(the agreed design in `docs/design/` is the 1440 px desktop view).
+- **Demo simulation** (default): a seeded simulation in the browser. Nothing calls a model or attacks anything.
+- **Guardian backend**: connects to the main Guardian project (`guardian serve`). Experiments, runs, findings,
+  pull requests, prompt versions and the token meter's ledger come from the backend, and creating runs, pausing,
+  stopping, reviewing and saving instructions go to its API.
+
+The layout is responsive: a glass sidebar on desktops, an icon sidebar on tablets and small laptops, and an iOS-style
+tab bar on phones (320 px and up).
 
 ## Run it on your computer
 ```
@@ -16,6 +19,23 @@ npm run build      # production build into dist/
 ```
 The npm scripts call Vite through `node node_modules/vite/bin/vite.js`, so they also work when the folder
 path contains a colon (for example `UX:UI`), which breaks npm's usual `node_modules/.bin` lookup on macOS.
+
+## Connect to the Guardian backend
+1. Start the backend in the `guardian` project (it needs the dashboard API additions from this work: per-team
+   models, run limits, pause and resume, saving instructions):
+   ```
+   venv/bin/guardian serve
+   ```
+   It listens on `http://127.0.0.1:8000`. To try things without touching your research records, give it a scratch
+   database, for example `GUARDIAN_DATABASE_URL=sqlite:////tmp/guardian-try.db venv/bin/guardian serve`.
+2. Start the dashboard with `npm run dev`. It passes `/api` to the backend, so no CORS setup is needed
+   (point it elsewhere with `GUARDIAN_URL=http://host:port npm run dev`).
+3. Open **Settings → Runner**, choose **Guardian backend**, and press **Test**. The sidebar shows **Live**.
+
+Connected, the dashboard shows only what the backend supports: its models (unavailable ones greyed out), its target
+applications and requirement sets (edit them in `config/*.yaml`), its four methods (single-pass, iterative,
+unmodified, non-AI baseline), and a **Use the simulated target** switch. Pick the **mock model** with the simulated
+target to try a full run without calling any real model. Real models are called only if you choose them.
 
 ## Try the whole flow
 1. **Runs → New experiment.** Pick the target, method and number of runs; choose a model for each team;
@@ -27,7 +47,9 @@ path contains a colon (for example `UX:UI`), which breaks npm's usual `node_modu
    Feedback loop guidance version, and the next fix attempt uses it.
 4. Set a low token limit (for example 15,000 for the blue team) to see a run stop with its unresolved findings listed.
 5. **Activity** shows every event, with *Open pull request*, *Test results*, *View diff* and *Evidence* screens.
-6. **Settings**: switch models off (they leave the model menus), add a model, test connections (simulated),
+6. **Token usage** shows what the token meter recorded, grouped by model, method, run, round or step, with CSV export.
+   Run overview has a live **Token meter** per team.
+7. **Settings**: switch models off (they leave the model menus), add a model, test connections (simulated),
    add or edit applications (they feed *Target application*), change the branch prefix (used in new pull
    request names), change the simulation speed, and **Reset demo data**.
 
@@ -44,16 +66,17 @@ Everything is saved in the browser (`localStorage`), so refreshing keeps your wo
 | `#/patch/:id`, `#/patch/:id/tests` | One fix attempt: diff / test results |
 | `#/evidence/:findingId` | Attack evidence for a finding |
 | `#/activity` | Activity for the selected run |
+| `#/tokens` | Token usage (the token meter's ledger) |
 | `#/feedback` | Feedback loop (repair guidance versions) |
 | `#/settings` | Settings |
 
 ## Where to edit
-- `src/theme.js` and `src/styles.css`: colours, shared classes and every responsive breakpoint.
+- `src/theme.js` and `src/styles.css`: Apple system colours (light and dark), shared classes and every breakpoint.
 - `src/components/`: shared pieces (`ui.jsx` buttons, labels, boxes, form controls, dialog; `Header.jsx`;
   `ModelPicker.jsx`; `Review.jsx` diff and test evidence; `Icon.jsx`).
 - `src/store/`: the store (`store.jsx`), the starting sample data (`seed.js`) and derived values (`selectors.js`).
-- `src/api/`: the runner. `index.js` is the API the pages call; `simulator.js` is today's in-browser simulation;
-  `catalog.js` holds the sample vulnerabilities. Replace `index.js` with HTTP calls to connect a real runner.
+- `src/api/`: `index.js` is the API the pages call (demo or backend); `guardian.js` talks to the Guardian backend
+  and translates its records; `simulator.js` is the demo simulation; `catalog.js` holds the sample vulnerabilities.
 - `src/pages/*.jsx`: one file per page.
 
 ## Put it in Figma as a code layer

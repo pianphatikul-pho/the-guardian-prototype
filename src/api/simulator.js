@@ -59,6 +59,23 @@ export function addEvent(s, run, e) {
   return ev;
 }
 
+// The simulated token meter: one ledger row per finished (or interrupted) model step,
+// shaped like the Guardian backend's usage table so the Token usage page reads both.
+const PURPOSE = { find: 'red.analyze', fix: 'blue.patch', validate: 'validation.variants' };
+function recordUsage(s, run, exp, st, flags) {
+  if (!PURPOSE[st.kind]) return;
+  const f = s.findings.find((x) => x.id === st.findingId);
+  const p = st.patchId ? s.patches.find((x) => x.id === st.patchId) : null;
+  const m = modelOf(s, exp.models[st.team].id) || { id: exp.models[st.team].id, price: 0 };
+  const input = Math.round(st.used * 0.72);
+  if (!s.usage) s.usage = [];
+  s.usage.push({
+    id: nid(s, 'u'), runId: run.id, findingId: f ? f.id : null, requirement: f ? f.kind : null, round: p ? p.attempt : 0,
+    agent: st.team, purpose: PURPOSE[st.kind], model: m.id, input_tokens: input, output_tokens: st.used - input, total_tokens: st.used,
+    budgeted: st.kind === 'fix', cost_usd: (st.used * (m.price || 0)) / 1e6, seconds: st.el / 1000, flags: flags || '', at: clock(run), simulated: true,
+  });
+}
+
 /* ---------- creating experiments and runs ---------- */
 // cfg: { appId, method, nRuns, models: {red:{id,effort}, blue, validation}, limits: {time, unit, evalMin, attempts, tokens:{red,blue,validation}}, ask, name? }
 export function createExperiment(s, cfg, ids, now) {
@@ -224,6 +241,7 @@ function progress(s, run, exp, use) {
 function completeStep(s, run, exp) {
   const st = run.step;
   run.step = null;
+  recordUsage(s, run, exp, st);
   const f = st.findingId ? s.findings.find((x) => x.id === st.findingId) : null;
   const p = st.patchId ? s.patches.find((x) => x.id === st.patchId) : null;
 
@@ -340,6 +358,7 @@ function stopRun(s, run, exp, why) {
   open.forEach((x) => { x.status = 'unresolved'; });
   const ev = s.events.find((e) => run.step && e.id === run.step.eventId);
   if (ev) ev.meta = '';
+  if (run.step) recordUsage(s, run, exp, run.step, why.kind === 'tokens' ? 'over_budget' : '');
   run.step = null;
   run.unresolved = open.map((x) => x.id);
   const reason = why.kind === 'tokens'
@@ -373,6 +392,23 @@ export function resumeRun(s, runId, now) {
   run.status = 'active';
   addEvent(s, run, { team: 'you', title: 'Run resumed', short: 'Run resumed', detail: 'The clock is running again.' });
 }
+// "Stop run": end now, keep everything recorded, report open findings as unresolved.
+export function stopByUser(s, runId, now) {
+  const run = s.runs.find((r) => r.id === runId);
+  if (!run || !['active', 'paused', 'queued', 'review'].includes(run.status)) return;
+  const exp = expOf(s, run);
+  if (run.status === 'queued') { run.status = 'stopped'; run.statusNote = 'Stopped by you'; run.phase = 'done'; run.finishedAt = now; return; }
+  catchUp(run, now || Date.now());
+  if (run.step) { recordUsage(s, run, exp, run.step, ''); const ev = s.events.find((e) => e.id === run.step.eventId); if (ev) ev.meta = ''; }
+  s.patches.filter((p) => p.runId === run.id && (p.stage === 'fixing' || p.stage === 'validating')).forEach((p) => { p.stage = 'stopped'; });
+  const open = runFindings(s, run).filter((x) => !['awaiting', 'fixed'].includes(x.status));
+  open.forEach((x) => { x.status = 'unresolved'; });
+  run.step = null;
+  run.unresolved = open.map((x) => x.id);
+  addEvent(s, run, { team: 'you', title: 'Run stopped', short: 'Run stopped', detail: 'Stopped from the dashboard. Everything recorded so far is saved' + (open.length ? '; unresolved: ' + open.map((x) => lc(x.kind)).join(', ') : '') + '.' });
+  finishRun(s, run, exp, 'stopped', 'Stopped by you');
+}
+
 export function startQueuedRun(s, runId, now) {
   const run = s.runs.find((r) => r.id === runId);
   if (!run || run.status !== 'queued') return;

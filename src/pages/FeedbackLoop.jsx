@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/store.jsx';
 import { getRun, getExp, runFindings, runGuidance, runTitle, sortedRuns, lc } from '../store/selectors.js';
-import { Box, Button, Counter, DataLabel, Dot, Empty, Label, Layout, PageHead, Select, Side, SideSection } from '../components/ui.jsx';
+import { Box, Button, Counter, DataLabel, Dot, Empty, FilterTabs, Flash, Label, Layout, PageHead, Select, Side, SideSection, SourceLabel } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
 import { fmtWhen } from '../format.js';
 
@@ -10,28 +10,34 @@ const when = (at) => (Date.now() - at < 60000 && Date.now() >= at ? 'just now' :
 
 function versionMeta(g) {
   const parts = ['Version ' + g.n];
+  if (g.scope) parts.push('for ' + g.scope);
   if (g.source === 'reviewer') parts.push('from reviewer feedback' + (g.prNumber ? ' on pull request #' + g.prNumber : ''));
+  if (g.source === 'self_refine') parts.push('refined by the agent after a failed attempt');
   if (g.source === 'restore' && g.restoredFrom) parts.push('restored from version ' + g.restoredFrom);
   parts.push(g.source === 'manual' || g.source === 'restore' ? 'saved ' + when(g.at) : when(g.at));
   return parts.join(' · ');
 }
 
-function Editor({ runId, versions, dispatch }) {
+function Editor({ runId, versions, api, agent, remote, canSave }) {
   const latest = versions[0];
   const [text, setText] = useState(latest ? latest.text : '');
   const [note, setNote] = useState('');
   const [tab, setTab] = useState('write');
   const [restoredFrom, setRestoredFrom] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const unchanged = !latest || text.trim() === latest.text.trim();
-  const nextN = (latest ? latest.n : 0) + 1;
-  const save = () => {
-    if (unchanged) return;
-    dispatch({ type: 'guidance/save', runId, text, note: note.trim(), now: Date.now(), restoredFrom });
+  const nextN = versions.reduce((a, g) => Math.max(a, g.n), 0) + 1;
+  const save = async () => {
+    if (unchanged || !canSave) return;
+    setSaving(true); setError('');
+    try { await api.saveGuidance(runId, text, note.trim(), agent, restoredFrom); } catch (e) { setError(e.message || String(e)); setSaving(false); }
   };
+  const who = agent === 'red' ? 'red team' : 'blue team';
   return (
     <div className="stack">
       <Box
-        title="Repair guidance"
+        title={agent === 'red' ? 'Testing instructions' : 'Repair guidance'}
         titleExtra={<Label>{'Version ' + (latest ? latest.n : 1)}</Label>}
         right={latest ? (latest.source === 'default' ? 'Created ' : 'Edited ') + when(latest.at) : ''}
         footer={<><Icon name="lock" size={14} />Tests, policy and limits are locked</>}
@@ -44,7 +50,7 @@ function Editor({ runId, versions, dispatch }) {
             </div>
             {tab === 'write' ? (
               <>
-                <label htmlFor="guidance" className="sr-only">Repair guidance for the blue team</label>
+                <label htmlFor="guidance" className="sr-only">{'Instructions for the ' + who}</label>
                 <textarea id="guidance" rows="7" value={text} onChange={(e) => setText(e.target.value)} />
               </>
             ) : <div className="preview">{text}</div>}
@@ -54,9 +60,10 @@ function Editor({ runId, versions, dispatch }) {
               <label htmlFor="rev-note" className="field-label">Revision note</label>
               <input id="rev-note" type="text" className="input" placeholder="What changed and why?" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
-            <Button variant="primary" onClick={save} disabled={unchanged}>{'Save as version ' + nextN}</Button>
+            <Button variant="primary" onClick={save} disabled={unchanged || saving || !canSave}>{saving ? 'Saving…' : 'Save as version ' + nextN}</Button>
           </div>
-          <p className="hint" style={{ marginTop: -8 }}>The blue team uses the newest version on its next fix attempt.</p>
+          {error ? <Flash tone="danger" iconColor="var(--red-text)">{'Not saved: ' + error}</Flash> : null}
+          <p className="hint" style={{ marginTop: -8 }}>{!canSave ? 'This run has not started yet, so it has no instructions to edit.' : 'The ' + who + ' uses the newest version on its next ' + (agent === 'red' ? 'request' : 'fix attempt') + (remote ? ' (saved on the backend).' : '.')}</p>
         </div>
       </Box>
       <Box title="Version history" titleExtra={<Counter>{versions.length}</Counter>}>
@@ -79,10 +86,13 @@ function Editor({ runId, versions, dispatch }) {
 }
 
 export default function FeedbackLoop() {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, api } = useStore();
+  const [agent, setAgent] = useState('blue');
+  const remote = !!(state.link && state.link.mode === 'guardian');
   const run = getRun(state, state.ui.currentRunId) || state.runs[0];
   if (!run) return <main className="main"><Empty>No runs yet.</Empty></main>;
-  const versions = runGuidance(state, run.id);
+  // Connected runs keep red and blue instructions; newest first (versions can repeat per finding).
+  const versions = runGuidance(state, run.id).filter((g) => (g.agent || 'blue') === agent).sort((a, b) => b.at - a.at || b.n - a.n);
   const findings = runFindings(state, run.id).filter((f) => f.status !== 'confirming');
   const patches = state.patches.filter((p) => p.runId === run.id);
   const failures = [];
@@ -91,6 +101,8 @@ export default function FeedbackLoop() {
     const f = findings.find((x) => x.id === p.findingId);
     p.checks.functional.filter((c) => !c.passed).forEach((c) => failures.push({ key: p.id + c.name, name: c.name, sub: (f ? f.short : '') + ' · attempt ' + p.attempt, id: p.id }));
     p.checks.variants.filter((c) => !c.blocked).forEach((c) => failures.push({ key: p.id + c.name, name: 'Variant got through: ' + c.name, sub: (f ? f.short : '') + ' · attempt ' + p.attempt, id: p.id }));
+    (p.checks.originals || []).filter((c) => !c.blocked).forEach((c) => failures.push({ key: p.id + c.name, name: 'Exploit still works: ' + c.name, sub: (f ? f.short : '') + ' · attempt ' + p.attempt, id: p.id }));
+    (p.checks.violations || []).forEach((v, i) => failures.push({ key: p.id + 'v' + i, name: v, sub: (f ? f.short : '') + ' · attempt ' + p.attempt, id: p.id }));
   });
   const options = sortedRuns(state).map((r) => [r.id, getExp(state, r).name + ' · ' + runTitle(state, r)]);
   const latest = versions[0];
@@ -99,7 +111,8 @@ export default function FeedbackLoop() {
     <main className="main">
       <PageHead
         title="Feedback loop"
-        label={<DataLabel sample={run.sample} simulated={!run.sample} />}
+        label={<SourceLabel item={run} />}
+        below={remote ? <FilterTabs label="Agent" items={[['blue', 'Blue team · repair'], ['red', 'Red team · testing']]} value={agent} onChange={setAgent} /> : null}
         actions={
           <div className="toolbar-pick">
             <label htmlFor="fb-run">Run</label>
@@ -110,15 +123,15 @@ export default function FeedbackLoop() {
         }
       />
       <Layout
-        main={<Editor key={run.id + ':' + (latest ? latest.n : 0)} runId={run.id} versions={versions} dispatch={dispatch} />}
+        main={<Editor key={run.id + ':' + agent + ':' + (latest ? latest.id : 0)} runId={run.id} versions={versions} api={api} agent={agent} remote={remote} canSave={versions.length > 0} />}
         aside={
           <Side>
             <SideSection title="Confirmed findings" right={<Counter>{findings.length}</Counter>}>
               <ul className="list tight">
                 {findings.map((f) => (
                   <li key={f.id}>
-                    <Dot color="#CF222E" size={8} />
-                    <a href={'#/evidence/' + f.id} className="grow" style={{ color: '#1F2328' }}>{f.short}</a>
+                    <Dot color="var(--red)" size={8} />
+                    <a href={'#/evidence/' + f.id} className="grow" style={{ color: 'var(--label)' }}>{f.short}</a>
                     <code className="mono small muted">{f.endpoint}</code>
                   </li>
                 ))}
@@ -130,7 +143,7 @@ export default function FeedbackLoop() {
                 {failures.map((x) => (
                   <li key={x.key} style={{ alignItems: 'flex-start' }}>
                     <span style={{ marginTop: 3 }}><StatusIcon kind="failed" /></span>
-                    <a href={'#/patch/' + x.id + '/tests'} className="col grow" style={{ color: '#1F2328' }}>
+                    <a href={'#/patch/' + x.id + '/tests'} className="col grow" style={{ color: 'var(--label)' }}>
                       <span>{x.name}</span>
                       <span className="small muted">{x.sub}</span>
                     </a>
@@ -148,7 +161,7 @@ export default function FeedbackLoop() {
                     <li key={p.id}>
                       <Icon name="file" />
                       <a href={'#/patch/' + p.id} className="col grow plain" style={{ minWidth: 0 }}>
-                        <code className="mono small" style={{ color: '#1F2328' }}>{p.file}</code>
+                        <code className="mono small" style={{ color: 'var(--label)' }}>{p.file}</code>
                         <span className="small muted">{(f ? f.short : '') + ' · attempt ' + p.attempt}</span>
                       </a>
                       <Label tone={tone}>{text}</Label>

@@ -25,7 +25,7 @@ export function DiffView({ patch }) {
   return (
     <Box
       title={<span className="row-flex"><Icon name="file" /><code className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{patch.file}</code></span>}
-      right={<span className="small"><span style={{ color: '#1A7F37' }}>{'+' + patch.added}</span>{' '}<span style={{ color: '#D1242F' }}>{'−' + patch.removed}</span></span>}
+      right={<span className="small"><span style={{ color: 'var(--green-text)' }}>{'+' + patch.added}</span>{' '}<span style={{ color: 'var(--red-text)' }}>{'−' + patch.removed}</span></span>}
     >
       <div className="diff"><div className="diff-in">{rows}</div></div>
     </Box>

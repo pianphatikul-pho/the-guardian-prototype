@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../store/store.jsx';
 import { getRun, getExp, getModel, runTitle, maxAttempts, modelNote } from '../store/selectors.js';
-import { Box, Button, Code, DataLabel, DL, Dot, Empty, PageHead } from '../components/ui.jsx';
+import { Box, Button, Code, DL, Dot, Empty, PageHead, SourceLabel } from '../components/ui.jsx';
 import { TEAMS, TEAM } from '../theme.js';
 import { fmtNum } from '../format.js';
 
@@ -12,7 +12,8 @@ export default function RunSettings({ runId }) {
   if (!run) return <main className="main"><Empty>This run no longer exists. <a href="#/runs">Back to runs</a></Empty></main>;
   const exp = getExp(state, run);
   const t = exp.limits.tokens;
-  const total = TEAMS.reduce((a, k) => a + (Number(t[k]) || 0), 0);
+  const total = TEAMS.every((k) => Number(t[k]) > 0) ? TEAMS.reduce((a, k) => a + Number(t[k]), 0) : null;
+  const tok = (x) => (Number(x) > 0 ? fmtNum(x) : 'no limit');
   const duplicate = () => {
     dispatch({
       type: 'ui/draft',
@@ -21,7 +22,8 @@ export default function RunSettings({ runId }) {
         models: { red: exp.models.red.id, blue: exp.models.blue.id, validation: exp.models.validation.id },
         effort: { red: exp.models.red.effort, blue: exp.models.blue.effort, validation: exp.models.validation.effort },
         time: String(exp.limits.time), unit: exp.limits.unit, evalMin: String(exp.limits.evalMin), attempts: String(exp.limits.attempts),
-        redTok: String(t.red), blueTok: String(t.blue), valTok: String(t.validation), ask: exp.ask,
+        redTok: t.red ? String(t.red) : '', blueTok: t.blue ? String(t.blue) : '', valTok: t.validation ? String(t.validation) : '', ask: exp.ask,
+        simulate: exp.simulatedTarget !== false,
       },
     });
     window.location.hash = '#/new/review';
@@ -31,7 +33,7 @@ export default function RunSettings({ runId }) {
       <PageHead
         crumbs={[['Runs', '#/runs'], [exp.name + ' · ' + runTitle(state, run), '#/run/' + run.id], ['Settings']]}
         title="Run settings"
-        label={<DataLabel sample={exp.sample} simulated={!exp.sample} />}
+        label={<SourceLabel item={exp} />}
         actions={<Button icon="plus" onClick={duplicate}>Duplicate as new experiment</Button>}
       />
       <div className="stack-16">
@@ -39,7 +41,8 @@ export default function RunSettings({ runId }) {
           <DL rows={[
             ['Target', <>{exp.appName}<Code>{exp.commit}</Code></>],
             ['Requirements to keep', exp.requirements.join(', ')],
-            ['Repair method', exp.method === 'iterative' ? 'Iterative AI repair' : 'Single-pass AI'],
+            ['Repair method', ({ iterative: 'Iterative AI repair', single: 'Single-pass AI', unmodified: 'Unmodified application', baseline: 'Non-AI baseline fix' })[exp.method] || exp.method],
+            exp.remote ? ['Target application', exp.simulatedTarget ? 'Simulated (backend)' : 'Real target'] : null,
             ['Independent runs', String(exp.nRuns)],
           ]} />
         </Box>
@@ -53,7 +56,7 @@ export default function RunSettings({ runId }) {
           <DL rows={[
             ['Repair time', exp.limits.time + ' ' + exp.limits.unit + ' per vulnerability'],
             ['Final evaluation time', exp.limits.evalMin + ' minutes'],
-            ['Token limits', <>{fmtNum(total) + ' per vulnerability '}<span className="muted">{'· red ' + fmtNum(t.red) + ' · blue ' + fmtNum(t.blue) + ' · validation ' + fmtNum(t.validation)}</span></>],
+            ['Token limits', <>{(total ? fmtNum(total) + ' per vulnerability ' : 'Per vulnerability ')}<span className="muted">{'· red ' + tok(t.red) + ' · blue ' + tok(t.blue) + ' · validation ' + tok(t.validation)}</span></>],
             ['Fix attempts', maxAttempts(exp) + ' per vulnerability'],
             ['Capped cloud model', exp.ask ? 'Ask before switching' : 'Switch automatically'],
           ]} />

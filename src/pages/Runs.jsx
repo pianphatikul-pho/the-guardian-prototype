@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/store.jsx';
 import { sortedRuns, getExp, getModel, runStatus, runWhen, runCounts, runTitle } from '../store/selectors.js';
-import { Box, Button, DataLabel, Dot, Empty, FilterTabs, Label, PageHead, SearchInput } from '../components/ui.jsx';
+import { Box, Button, DataLabel, Dot, Empty, FilterTabs, Flash, Label, PageHead, SearchInput } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
 import { TEAMS, TEAM } from '../theme.js';
 
@@ -20,14 +20,17 @@ export default function Runs() {
   const tabs = [['all', 'All'], ['active', 'Active'], ['completed', 'Completed'], ['failed', 'Failed']].map(([k, label]) => [k, label, runs.filter((x) => inTab(x, k)).length]);
   const rows = runs.filter((x) => inTab(x, filter) && matches(x));
   const hasSample = state.runs.some((r) => r.sample);
+  const link = state.link || {};
+  const remote = link.mode === 'guardian';
 
   return (
     <main className="main">
       <PageHead
         title="Runs"
-        label={<DataLabel sample={hasSample} simulated={!hasSample} />}
+        label={remote ? <DataLabel remote /> : <DataLabel sample={hasSample} simulated={!hasSample} />}
         actions={<Button variant="primary" href="#/new" icon="plus">New experiment</Button>}
       />
+      {remote && link.status === 'error' ? <div className="banner-wrap"><Flash tone="danger" iconColor="var(--red-text)" action={<Button size="sm" href="#/settings">Runner settings</Button>}>{'The Guardian backend is not reachable (' + link.error + '). Start it with guardian serve, or switch back to the demo.'}</Flash></div> : null}
       <Box>
         <div className="box-hd">
           <FilterTabs label="Filter runs" items={tabs} value={filter} onChange={setFilter} />
@@ -50,12 +53,12 @@ export default function Runs() {
               <div className="run-counts">
                 <span><Icon name="bug" size={14} />{counts.found + ' found'}</span>
                 <span><Icon name="check" size={14} />{counts.fixed + ' fixed'}</span>
-                {counts.toReview > 0 ? <span style={{ color: '#9A6700' }}><Icon name="pr" size={14} color="#9A6700" />{counts.toReview + ' to review'}</span> : null}
+                {counts.toReview > 0 ? <span style={{ color: 'var(--orange-text)' }}><Icon name="pr" size={14} color="var(--orange-text)" />{counts.toReview + ' to review'}</span> : null}
               </div>
             ) : null}
           </div>
         ))}
-        {rows.length === 0 ? <Empty>No runs match</Empty> : null}
+        {rows.length === 0 ? <Empty>{runs.length ? 'No runs match' : remote ? (link.status === 'ok' ? <>No runs on the backend yet. <a href="#/new">Start an experiment</a>.</> : 'Connecting to the Guardian backend…') : 'No runs yet'}</Empty> : null}
       </Box>
       <p className="foot-note">{rows.length + ' of ' + runs.length + ' runs'}</p>
     </main>

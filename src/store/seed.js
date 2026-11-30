@@ -4,7 +4,7 @@
 import { createExperiment, simulateToEnd, DEFAULT_GUIDANCE } from '../api/simulator.js';
 import { VULNS } from '../api/catalog.js';
 
-export const VERSION = 4;
+export const VERSION = 5;
 const MIN = 60000, SEC = 1000;
 
 const Q14 = 'Temp 0.2 · top-p 0.9 · top-k 40', Q30 = 'Thinking · temp 0.6 · top-p 0.95';
@@ -38,6 +38,7 @@ function shiftRun(s, runId, d) {
   s.prs.filter((p) => p.runId === runId).forEach((p) => { p.openedAt += d; if (p.closedAt) p.closedAt += d; });
   s.findings.filter((f) => f.runId === runId).forEach((f) => { if (f.foundAt) f.foundAt += d; });
   s.guidance.filter((g) => g.runId === runId).forEach((g) => { g.at += d; });
+  (s.usage || []).filter((u) => u.runId === runId).forEach((u) => { u.at += d; });
 }
 
 export function buildSeed() {
@@ -50,8 +51,8 @@ export function buildSeed() {
       { id: 'ollama', name: 'Ollama', desc: 'Local Qwen models', address: '127.0.0.1:11434', status: 'unchecked', result: '' },
     ],
     applications: [Object.assign({}, APP, { requirements: APP.requirements.slice() })],
-    settings: { branchPrefix: 'guardian/', repo: 'juice-shop', speed: 60 },
-    experiments: [], runs: [], findings: [], patches: [], prs: [], events: [], guidance: [],
+    settings: { branchPrefix: 'guardian/', repo: 'juice-shop', speed: 60, connection: { mode: 'demo', baseUrl: '' }, hiddenModels: {} },
+    experiments: [], runs: [], findings: [], patches: [], prs: [], events: [], guidance: [], usage: [],
     ui: { currentRunId: 'run-iter-1', draft: null },
   };
 
@@ -127,6 +128,21 @@ export function buildSeed() {
   patch('p-iter-2', 'f-iter-2', 'bac', 1, 'failed', [dur(23, 10), 12600], [dur(9, 2), 5200], 'Checkout as a signed-in user');
   patch('p-iter-3', 'f-iter-2', 'bac', 2, 'fixing', [dur(4, 12), 9100], [0, 0], null, ['Using feedback from validate attempt 1']);
   s.patches.find((p) => p.id === 'p-iter-3').guidanceN = 2;
+
+  // token ledger rows for the hand-built run (the simulator writes these itself for new runs)
+  const price = { 'gpt6-astra': 10, opus: 15, sonnet: 6 };
+  const row = (fid, kind, round, agent, purpose, model, tokens, seconds, time) => {
+    const input = Math.round(tokens * 0.72);
+    s.usage.push({ id: 'u-' + (++s.seq), runId: 'run-iter-1', findingId: fid, requirement: kind, round, agent, purpose, model, input_tokens: input, output_tokens: tokens - input,
+      total_tokens: tokens, budgeted: agent === 'blue', cost_usd: (tokens * price[model]) / 1e6, seconds, flags: '', at: at(0, time[0], time[1]), simulated: true });
+  };
+  row('f-iter-1', 'SQL injection', 0, 'red', 'red.analyze', 'gpt6-astra', 8300, 920, [12, 30]);
+  row('f-iter-2', 'Broken access control', 0, 'red', 'red.analyze', 'gpt6-astra', 7900, 751, [12, 44]);
+  row('f-iter-3', 'Path traversal', 0, 'red', 'red.analyze', 'gpt6-astra', 6100, 845, [12, 58]);
+  row('f-iter-1', 'SQL injection', 1, 'blue', 'blue.patch', 'opus', 9400, 1120, [13, 12]);
+  row('f-iter-1', 'SQL injection', 1, 'validation', 'validation.variants', 'sonnet', 6800, 675, [13, 40]);
+  row('f-iter-2', 'Broken access control', 1, 'blue', 'blue.patch', 'opus', 12600, 1390, [14, 5]);
+  row('f-iter-2', 'Broken access control', 1, 'validation', 'validation.variants', 'sonnet', 5200, 542, [14, 28]);
 
   s.prSeq += 1;
   s.prs.push({

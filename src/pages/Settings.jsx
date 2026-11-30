@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/store.jsx';
-import { Box, Button, Code, DataLabel, Dialog, Field, Label, PageHead, Select, Switch } from '../components/ui.jsx';
+import { Box, Button, Code, DataLabel, Dialog, Field, FilterTabs, Flash, Label, PageHead, Select, Switch } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
-const SECTIONS = [['models', 'cpu', 'Models'], ['connections', 'plug', 'Connections'], ['applications', 'app', 'Applications'], ['runner', 'server', 'Runner'], ['git', 'branch', 'Git and review'], ['demo', 'reset', 'Demo data']];
+const SECTIONS = [['runner', 'server', 'Runner'], ['models', 'cpu', 'Models'], ['connections', 'plug', 'Connections'], ['applications', 'app', 'Applications'], ['git', 'branch', 'Git and review'], ['demo', 'reset', 'Demo data']];
 const VIA = { 'Codex CLI': 'OpenAI', 'Claude Code': 'Anthropic', Ollama: 'Qwen' };
 const slug = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
 
@@ -86,18 +86,76 @@ function AppDialog({ app, onClose, onSave }) {
   );
 }
 
+// Settings → Runner: where the dashboard gets its data.
+function RunnerConnection() {
+  const { state, local, dispatch, api } = useStore();
+  const conn = local.settings.connection || { mode: 'demo', baseUrl: '' };
+  const [url, setUrl] = useState(conn.baseUrl || '');
+  const [test, setTest] = useState(null); // { ok, text }
+  const [testing, setTesting] = useState(false);
+  const link = state.link || {};
+  const save = (mode, baseUrl) => dispatch({ type: 'settings/set', key: 'connection', value: { mode, baseUrl: baseUrl.trim().replace(/\/+$/, '') } });
+  const check = async () => {
+    setTesting(true); setTest(null);
+    try {
+      await api.health(url.trim().replace(/\/+$/, ''));
+      const meta = await api.meta(url.trim().replace(/\/+$/, ''));
+      const ready = (meta.models || []).filter((m) => m.available).length;
+      const missing = ['team_models', 'pause', 'manual_prompts', 'limit_overrides'].filter((f) => !(meta.features || {})[f]);
+      setTest({ ok: true, text: 'Connected: ' + ready + ' of ' + (meta.models || []).length + ' models available, ' + (meta.targets || []).length + ' target(s).' + (missing.length ? ' This backend is older and lacks: ' + missing.join(', ') + '.' : '') });
+    } catch (e) {
+      setTest({ ok: false, text: 'Not reachable: ' + (e.message || e) + '. Is `guardian serve` running?' });
+    }
+    setTesting(false);
+  };
+  return (
+    <Box>
+      <div className="set-row">
+        <span className="set-key">Data source</span>
+        <span className="set-val">
+          <FilterTabs label="Data source" items={[['demo', 'Demo simulation'], ['guardian', 'Guardian backend']]} value={conn.mode} onChange={(m) => save(m, url)} />
+        </span>
+      </div>
+      <div className="set-row">
+        <label className="set-key" htmlFor="backend-url">Backend address</label>
+        <span className="set-val">
+          <input id="backend-url" className="input mono" style={{ width: 300, maxWidth: '100%', fontSize: 13 }} placeholder="Same address as the dashboard" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <Button size="sm" onClick={check} disabled={testing}>{testing ? 'Testing…' : 'Test'}</Button>
+          {url !== (conn.baseUrl || '') ? <Button size="sm" variant="primary" onClick={() => save(conn.mode, url)}>Save</Button> : null}
+        </span>
+      </div>
+      {test ? <div className="row small" style={{ color: test.ok ? 'var(--green-text)' : 'var(--red-text)' }}>{test.text}</div> : null}
+      <div className="set-row">
+        <span className="set-key">Status</span>
+        <span className="set-val">
+          {conn.mode === 'demo' ? <><Label tone="accent">Demo</Label>A seeded simulation runs in this browser. No model is called and nothing is attacked.</> : null}
+          {conn.mode === 'guardian' && link.status === 'ok' ? <><Label tone="success">Live</Label>Reading from the Guardian backend every 2 seconds.</> : null}
+          {conn.mode === 'guardian' && link.status === 'connecting' ? <><Label>Connecting</Label>Waiting for the backend…</> : null}
+          {conn.mode === 'guardian' && link.status === 'error' ? <><Label tone="danger">Offline</Label>{link.error}</> : null}
+        </span>
+      </div>
+      <div className="row">
+        <p className="hint">Leave the address empty when using <code className="mono">npm run dev</code>: it passes <code className="mono">/api</code> to <code className="mono">http://127.0.0.1:8000</code> (change with <code className="mono">GUARDIAN_URL</code>). With another address, add it to the backend's <code className="mono">GUARDIAN_CORS_ORIGINS</code>. Start the backend with <code className="mono">guardian serve</code>.</p>
+      </div>
+    </Box>
+  );
+}
+
 export default function Settings() {
   const { state, dispatch, api } = useStore();
-  const [active, setActive] = useState('models');
+  const remote = !!(state.link && state.link.mode === 'guardian');
+  const [active, setActive] = useState('runner');
   const [dialog, setDialog] = useState(null);
   const [prefix, setPrefix] = useState(state.settings.branchPrefix);
-  const enabled = state.models.filter((m) => m.enabled).length;
+  const hidden = state.settings.hiddenModels || {};
+  const shown = (m) => (remote ? m.available && !hidden[m.id] : m.enabled);
+  const enabled = state.models.filter(shown).length;
 
   // highlight the section in view
   useEffect(() => {
     const onScroll = () => {
       let cur = SECTIONS[0][0];
-      SECTIONS.forEach(([id]) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 140) cur = id; });
+      SECTIONS.forEach(([id]) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < 160) cur = id; });
       if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) cur = SECTIONS[SECTIONS.length - 1][0];
       setActive(cur);
     };
@@ -107,10 +165,19 @@ export default function Settings() {
   const go = (id) => { setActive(id); const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const savePrefix = (v) => { setPrefix(v); dispatch({ type: 'settings/set', key: 'branchPrefix', value: v }); };
   const connLabel = (c) => (c.status === 'ok' ? <Label tone="success">Connected</Label> : c.status === 'failed' ? <Label tone="danger">Failed</Label> : c.status === 'checking' ? <Label tone="attention">Checking…</Label> : <Label>Not checked</Label>);
+  const fromConfig = (file) => <p className="foot-note">{'Managed by the backend: edit '}<code className="mono">{file}</code>{' and restart guardian serve.'}</p>;
+  // connected: one row per model connection type, with what the backend reports
+  const providers = remote ? Object.values(state.models.reduce((acc, m) => {
+    const k = m.via;
+    if (!acc[k]) acc[k] = { name: m.via, desc: m.provider + ' models', ok: false, why: m.availability, models: 0 };
+    acc[k].models += 1;
+    if (m.available) { acc[k].ok = true; acc[k].why = m.availability; }
+    return acc;
+  }, {})) : [];
 
   return (
     <main className="main">
-      <PageHead title="Settings" label={<DataLabel sample />} />
+      <PageHead title="Settings" label={remote ? <DataLabel remote /> : <DataLabel sample />} />
       <div className="settings">
         <div className="snav-wrap">
           <nav aria-label="Settings sections" className="snav">
@@ -122,93 +189,116 @@ export default function Settings() {
           </nav>
         </div>
         <div style={{ minWidth: 0 }}>
+          <section id="runner" className="sec">
+            <SecHead title="Runner" />
+            <RunnerConnection />
+            <Box style={{ marginTop: 14 }}>
+              <div className="set-row"><span className="set-key">Engine</span><span className="set-val">Docker, isolated container per run</span></div>
+              <div className="set-row"><span className="set-key">Network</span><span className="set-val">Loopback and private addresses only<Icon name="lock" size={14} /></span></div>
+              <div className="set-row"><span className="set-key">Protected from edits</span><span className="set-val">Tests, policy, evaluation limits<Icon name="lock" size={14} /></span></div>
+              {!remote ? (
+                <div className="set-row">
+                  <label className="set-key" htmlFor="speed">Simulation speed</label>
+                  <span className="set-val">
+                    <Select id="speed" value={String(state.settings.speed)} onChange={(e) => dispatch({ type: 'settings/set', key: 'speed', value: Number(e.target.value) })} style={{ width: 240, maxWidth: '100%' }}>
+                      <option value="60">1 second = 1 minute</option>
+                      <option value="300">1 second = 5 minutes</option>
+                      <option value="1200">1 second = 20 minutes</option>
+                    </Select>
+                  </span>
+                </div>
+              ) : null}
+            </Box>
+          </section>
+
           <section id="models" className="sec" aria-labelledby="set-models">
-            <SecHead title="Models"><Button icon="plus" onClick={() => setDialog({ kind: 'model' })}>Add model</Button></SecHead>
-            <Box title="Available to teams" right={enabled + ' of ' + state.models.length + ' enabled'}>
+            <SecHead title="Models">{remote ? null : <Button icon="plus" onClick={() => setDialog({ kind: 'model' })}>Add model</Button>}</SecHead>
+            <Box title="Available to teams" right={enabled + ' of ' + state.models.length + (remote ? ' shown in menus' : ' enabled')}>
               {state.models.map((m) => (
                 <div className="set-row" key={m.id}>
                   <div className="set-row-body" style={{ flexBasis: 280, gap: 2 }}>
                     <div className="row-flex">
-                      <span className="strong" style={{ color: m.enabled ? '#1F2328' : '#59636E' }}>{m.name}</span>
-                      <Label>{m.local ? 'Local' : 'Cloud'}</Label>
+                      <span className="strong" style={{ color: shown(m) ? 'var(--label)' : 'var(--label-2)' }}>{m.name}</span>
+                      <Label>{m.mock ? 'Simulation' : m.local ? 'Local' : 'Cloud'}</Label>
+                      {remote ? <Label tone={m.available ? 'success' : 'danger'}>{m.available ? 'Available' : 'Not available'}</Label> : null}
                     </div>
-                    <span className="small muted">{m.provider + ' · ' + m.via}</span>
+                    <span className="small muted">{m.provider + ' · ' + m.via}{remote && m.availability ? ' · ' + m.availability : ''}</span>
                   </div>
-                  <Switch checked={m.enabled} onChange={() => dispatch({ type: 'models/toggle', id: m.id })} label={'Enable ' + m.name} stateText={m.enabled ? 'On' : 'Off'} />
+                  {remote
+                    ? <Switch checked={m.available && !hidden[m.id]} disabled={!m.available} onChange={() => dispatch({ type: 'models/hide', id: m.id })} label={'Show ' + m.name + ' in the model menus'} stateText={!m.available ? 'Off' : hidden[m.id] ? 'Hidden' : 'Shown'} />
+                    : <Switch checked={m.enabled} onChange={() => dispatch({ type: 'models/toggle', id: m.id })} label={'Enable ' + m.name} stateText={m.enabled ? 'On' : 'Off'} />}
                 </div>
               ))}
+              {remote && !state.models.length ? <p className="empty">Waiting for the backend…</p> : null}
             </Box>
-            <p className="foot-note">Switched-off models disappear from the model menus in New experiment. Runs already using one fail their preflight.</p>
+            {remote ? fromConfig('config/models.yaml') : <p className="foot-note">Switched-off models disappear from the model menus in New experiment. Runs already using one fail their preflight.</p>}
           </section>
 
           <section id="connections" className="sec">
             <SecHead title="Connections" />
-            <Box>
-              {state.connections.map((c) => (
-                <div className="set-row" key={c.id}>
-                  <Icon name="plug" />
-                  <div className="set-row-body">
-                    <span className="strong">{c.name}</span>
-                    <span className="small muted">{c.desc}{c.address ? <>{' · '}<code className="mono">{c.address}</code></> : null}</span>
-                    {c.result ? <span className="small" style={{ color: c.status === 'ok' ? '#1A7F37' : '#D1242F' }}>{c.result}</span> : null}
+            {remote ? (
+              <Box>
+                {providers.map((c) => (
+                  <div className="set-row" key={c.name}>
+                    <Icon name="plug" />
+                    <div className="set-row-body">
+                      <span className="strong">{c.name}</span>
+                      <span className="small muted">{c.desc + ' · ' + c.models + (c.models === 1 ? ' model' : ' models')}{c.why ? ' · ' + c.why : ''}</span>
+                    </div>
+                    <Label tone={c.ok ? 'success' : 'danger'}>{c.ok ? 'Connected' : 'Not available'}</Label>
+                    <Button size="sm" onClick={() => api.refresh()}>Check again</Button>
                   </div>
-                  {connLabel(c)}
-                  <Button size="sm" onClick={() => api.testConnection(c)} disabled={c.status === 'checking'}>Test</Button>
-                </div>
-              ))}
-            </Box>
-            <p className="foot-note">Tests are simulated in this prototype: the browser never contacts a model provider.</p>
+                ))}
+              </Box>
+            ) : (
+              <Box>
+                {state.connections.map((c) => (
+                  <div className="set-row" key={c.id}>
+                    <Icon name="plug" />
+                    <div className="set-row-body">
+                      <span className="strong">{c.name}</span>
+                      <span className="small muted">{c.desc}{c.address ? <>{' · '}<code className="mono">{c.address}</code></> : null}</span>
+                      {c.result ? <span className="small" style={{ color: c.status === 'ok' ? 'var(--green-text)' : 'var(--red-text)' }}>{c.result}</span> : null}
+                    </div>
+                    {connLabel(c)}
+                    <Button size="sm" onClick={() => api.testConnection(c)} disabled={c.status === 'checking'}>Test</Button>
+                  </div>
+                ))}
+              </Box>
+            )}
+            <p className="foot-note">{remote ? 'Reported by the backend (guardian models). Run guardian meter-check <model> on the experiment computer to confirm tokens are reported.' : 'Tests are simulated in demo mode: the browser never contacts a model provider.'}</p>
           </section>
 
           <section id="applications" className="sec">
-            <SecHead title="Applications"><Button icon="plus" onClick={() => setDialog({ kind: 'app' })}>New application</Button></SecHead>
+            <SecHead title="Applications">{remote ? null : <Button icon="plus" onClick={() => setDialog({ kind: 'app' })}>New application</Button>}</SecHead>
             <Box>
               {state.applications.map((a) => (
                 <div className="set-row" key={a.id}>
                   <Icon name="app" />
                   <div className="set-row-body" style={{ flexBasis: 260 }}>
                     <span className="strong">{a.name}</span>
-                    <span className="small muted">Commit <code className="mono">{a.commit}</code>{' · ' + a.requirements.length + (a.requirements.length === 1 ? ' requirement' : ' requirements') + ' to keep'}</span>
+                    <span className="small muted">{remote ? 'Branch ' : 'Commit '}<code className="mono">{a.commit}</code>{remote && a.baseUrl ? <>{' · '}<code className="mono">{a.baseUrl}</code></> : null}{' · ' + a.requirements.length + (a.requirements.length === 1 ? ' requirement' : ' requirements') + ' to keep'}</span>
                   </div>
-                  <Button size="sm" icon="pencil" onClick={() => setDialog({ kind: 'app', app: a })}>Edit</Button>
+                  {remote ? null : <Button size="sm" icon="pencil" onClick={() => setDialog({ kind: 'app', app: a })}>Edit</Button>}
                 </div>
               ))}
             </Box>
-            <p className="foot-note">These are the choices for Target application in New experiment.</p>
-          </section>
-
-          <section id="runner" className="sec">
-            <SecHead title="Runner" />
-            <Box>
-              <div className="set-row"><span className="set-key">Engine</span><span className="set-val">Docker, isolated container per run</span></div>
-              <div className="set-row"><span className="set-key">Network</span><span className="set-val">Loopback only<Icon name="lock" size={14} /></span></div>
-              <div className="set-row"><span className="set-key">Protected from edits</span><span className="set-val">Tests, policy, evaluation limits<Icon name="lock" size={14} /></span></div>
-              <div className="set-row">
-                <span className="set-key">Connection</span>
-                <span className="set-val"><Label tone="accent">Simulated</Label>The browser runs a seeded simulation until the real runner API is connected.</span>
-              </div>
-              <div className="set-row">
-                <label className="set-key" htmlFor="speed">Simulation speed</label>
-                <span className="set-val">
-                  <Select id="speed" value={String(state.settings.speed)} onChange={(e) => dispatch({ type: 'settings/set', key: 'speed', value: Number(e.target.value) })} style={{ width: 240, maxWidth: '100%' }}>
-                    <option value="60">1 second = 1 minute</option>
-                    <option value="300">1 second = 5 minutes</option>
-                    <option value="1200">1 second = 20 minutes</option>
-                  </Select>
-                </span>
-              </div>
-            </Box>
+            {remote ? fromConfig('config/targets.yaml') : <p className="foot-note">These are the choices for Target application in New experiment.</p>}
           </section>
 
           <section id="git" className="sec">
             <SecHead title="Git and review" />
             <Box>
-              <div className="set-row"><span className="set-key">Repository</span><span className="set-val">{state.settings.repo + ' '}<span className="muted">{'· local'}</span></span></div>
+              <div className="set-row"><span className="set-key">Repository</span><span className="set-val">{remote ? (state.applications[0] || {}).repo || 'workspaces/' : state.settings.repo + ' '}<span className="muted">{' · local'}</span></span></div>
               <div className="set-row">
-                <label className="set-key" htmlFor="branch-prefix">Branch prefix</label>
+                <label className="set-key" htmlFor="branch-prefix">{remote ? 'Branch names' : 'Branch prefix'}</label>
                 <span className="set-val">
-                  <input id="branch-prefix" type="text" className="input mono" value={prefix} onChange={(e) => savePrefix(e.target.value)} style={{ width: 220, maxWidth: '100%', fontSize: 12 }} />
-                  <span className="small muted">New pull requests: <Code>{prefix + 'fix-sqli-login'}</Code></span>
+                  {remote ? <><Code>{'guardian/run-<run>/finding-<n>/attempt-<n>'}</Code><span className="small muted">set by the backend</span></> : (
+                    <>
+                      <input id="branch-prefix" type="text" className="input mono" value={prefix} onChange={(e) => savePrefix(e.target.value)} style={{ width: 220, maxWidth: '100%', fontSize: 12 }} />
+                      <span className="small muted">New pull requests: <Code>{prefix + 'fix-sqli-login'}</Code></span>
+                    </>
+                  )}
                 </span>
               </div>
               <div className="set-row"><span className="set-key">Merging</span><span className="set-val">Human approval required<Icon name="lock" size={14} /></span></div>
@@ -221,9 +311,9 @@ export default function Settings() {
               <div className="set-row">
                 <div className="set-row-body">
                   <span className="strong">Reset demo data</span>
-                  <span className="small muted">Deletes every experiment, run, review and setting made in this browser and brings back the starting sample data.</span>
+                  <span className="small muted">Deletes every demo experiment, run, review and setting made in this browser and brings back the starting sample data. Backend records are not affected.</span>
                 </div>
-                <Button className="btn-danger" icon="reset" iconColor="#D1242F" onClick={() => setDialog({ kind: 'reset' })}>Reset demo data</Button>
+                <Button className="btn-danger" icon="reset" iconColor="var(--red-text)" onClick={() => setDialog({ kind: 'reset' })}>Reset demo data</Button>
               </div>
             </Box>
           </section>
@@ -238,7 +328,7 @@ export default function Settings() {
       ) : null}
       {dialog && dialog.kind === 'reset' ? (
         <Dialog title="Reset demo data?" onClose={() => setDialog(null)} footer={<><Button variant="white" onClick={() => setDialog(null)}>Cancel</Button><Button className="btn-danger-solid" onClick={() => { dispatch({ type: 'reset' }); setDialog(null); setPrefix('guardian/'); window.location.hash = '#/runs'; }}>Reset demo data</Button></>}>
-          <p className="p0">Everything you created or changed in this browser will be replaced by the starting sample data. This cannot be undone.</p>
+          <p className="p0">Everything you created or changed in demo mode in this browser will be replaced by the starting sample data. This cannot be undone. The Guardian backend's records are not touched.</p>
         </Dialog>
       ) : null}
     </main>

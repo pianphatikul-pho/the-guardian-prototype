@@ -2,22 +2,77 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/store.jsx';
 import {
   getRun, getExp, getModel, runFindings, runEvents, runStatus, runTitle, runWhen, modelLine, jobsFor, teamStates,
-  FINDING_STATUS, maxAttempts, runMetrics, expSummary, methodComparison, isFinished, lc,
+  FINDING_STATUS, maxAttempts, runMetrics, expSummary, methodComparison, isFinished, lc, teamLimit,
 } from '../store/selectors.js';
-import { Box, Button, Counter, DataLabel, Dot, Empty, Flash, KV, Label, Layout, PageHead, Select, Side, SideSection, Bar } from '../components/ui.jsx';
+import { Box, Button, Counter, Dialog, Dot, Empty, Flash, KV, Label, Layout, PageHead, Select, Side, SideSection, Bar, SourceLabel } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
 import { TEAMS, TEAM } from '../theme.js';
 import { fmtNum, fmtDur, fmtShort, fmtClock, fmtPct, fmtCost, limitText, plural } from '../format.js';
 
-const LINE = { ok: '#1A7F37', bad: '#D1242F', '': '#1F2328' };
+const LINE = { ok: 'var(--green-text)', bad: 'var(--red-text)', '': 'var(--label)' };
+const STATUS_ICON = { completed: 'check', failed: 'x', stopped: 'alert', paused: 'pause', queued: 'clock' };
+
+// Live token meter: what each team has spent in this run, against its budget per vulnerability.
+function TokenMeter({ state, run, exp, findings }) {
+  const remote = run.remote;
+  const live = run.status === 'active';
+  const ledger = (state.usage || []).filter((u) => u.runId === run.id);
+  const teams = TEAMS.map((t) => {
+    const fromFindings = findings.reduce((a, f) => a + ((f.usage && f.usage[t]) || 0), 0);
+    const b = remote && run.usageByTeam ? run.usageByTeam[t] : null;
+    const model = getModel(state, exp.models[t].id);
+    const tokens = b ? b.total_tokens : fromFindings;
+    return {
+      t, tokens, calls: b ? b.calls : ledger.filter((u) => u.agent === t).length + (run.step && run.step.team === t ? 1 : 0),
+      cost: b ? b.cost_usd : (tokens * ((model && model.price) || 0)) / 1e6, limit: teamLimit(exp, t),
+      peak: findings.reduce((a, f) => Math.max(a, (f.usage && f.usage[t]) || 0), 0),
+    };
+  });
+  const total = teams.reduce((a, x) => a + x.tokens, 0);
+  const cost = teams.reduce((a, x) => a + x.cost, 0);
+  const u = run.usageTotal;
+  const flagged = remote && u ? u.flagged_calls || 0 : ledger.filter((x) => x.flags).length;
+  const failed = remote && u ? u.failed_calls || 0 : 0;
+  return (
+    <SideSection title="Token meter" right={live ? <span className="live">Live</span> : <a href="#/tokens" className="small">Details</a>}>
+      <div className="meter-total">
+        <span className="meter-big">{fmtNum(total)}</span>
+        <span className="small muted">{'tokens · ' + fmtCost(cost) + ' · ' + plural(teams.reduce((a, x) => a + x.calls, 0), 'call')}</span>
+      </div>
+      <div style={{ marginTop: 12 }}>
+        {teams.map((x) => (
+          <div className="meter-team" key={x.t}>
+            <div className="meter-row">
+              <span className="row-flex" style={{ gap: 6, flexWrap: 'nowrap' }}><Dot color={TEAM[x.t].dot} size={8} /><b>{TEAM[x.t].name}</b></span>
+              <b>{fmtNum(x.tokens)}</b>
+            </div>
+            <Bar pct={x.limit ? (x.peak / x.limit) * 100 : 0} color={TEAM[x.t].dot} label={x.limit ? 'Highest use on one vulnerability: ' + Math.round((x.peak / x.limit) * 100) + '% of the ' + TEAM[x.t].name.toLowerCase() + ' limit' : 'No token limit for the ' + TEAM[x.t].name.toLowerCase()} />
+            <span className="meter-row">{x.limit ? 'Busiest vulnerability: ' + Math.round((x.peak / x.limit) * 100) + '% of ' + fmtNum(x.limit) : 'No limit set'}<span>{fmtCost(x.cost)}</span></span>
+          </div>
+        ))}
+      </div>
+      <p className="hint" style={{ marginTop: 12 }}>
+        {flagged || failed ? plural(flagged, 'flagged call') + (failed ? ', ' + plural(failed, 'failed call') : '') + '. ' : ''}
+        {remote ? 'From the Guardian token meter ledger. Limits apply per vulnerability.' : 'Simulated meter. Limits apply per vulnerability.'}{' '}
+        <a href="#/tokens">Open token usage</a>
+      </p>
+    </SideSection>
+  );
+}
 
 export default function RunOverview({ runId }) {
   const { state, dispatch, api } = useStore();
   const run = getRun(state, runId || state.ui.currentRunId) || state.runs.find((r) => r.status === 'active') || state.runs[0];
   const [focus, setFocus] = useState(null);
   const [openKey, setOpenKey] = useState(undefined);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
   useEffect(() => { if (run) dispatch({ type: 'ui/currentRun', runId: run.id }); }, [run && run.id]);
-  if (!run) return <main className="main"><Empty>No runs yet. <a href="#/new">Start a new experiment</a>.</Empty></main>;
+  if (!run) {
+    const connecting = state.link && state.link.mode === 'guardian' && state.link.status !== 'ok';
+    return <main className="main"><Empty>{connecting ? 'Connecting to the Guardian backend…' : <>No runs yet. <a href="#/new">Start a new experiment</a>.</>}</Empty></main>;
+  }
 
   const exp = getExp(state, run);
   const st = runStatus(run);
@@ -33,47 +88,48 @@ export default function RunOverview({ runId }) {
   const prs = state.prs.filter((p) => p.runId === run.id);
   const openPrs = prs.filter((p) => p.status === 'open');
   const patches = state.patches.filter((p) => p.runId === run.id);
-  const validated = patches.filter((p) => p.checks);
-  const confirmed = findings.filter((x) => x.status !== 'confirming');
+  const validated = patches.filter((p) => p.checks || p.stage === 'passed' || p.stage === 'failed');
+  const confirmed = findings.filter((x) => x.status !== 'confirming' && x.status !== 'not_confirmed');
   const m = runMetrics(state, run);
   const es = expSummary(state, exp);
   const cmp = methodComparison(state);
-  const tokTotal = TEAMS.reduce((a, t) => a + (Number(exp.limits.tokens[t]) || 0), 0);
-  const canPause = run.status === 'active' || run.status === 'paused';
+  const limits = TEAMS.map((t) => teamLimit(exp, t));
+  const tokTotal = limits.every((x) => x) ? limits.reduce((a, b) => a + b, 0) : null;
+  const finished = isFinished(run);
+  const canPause = run.status === 'active' || run.status === 'paused' || (run.remote && run.status === 'queued');
   const unresolved = findings.filter((x) => x.status === 'unresolved');
   const prevRun = state.runs.find((r) => r.expId === run.expId && r.index === run.index - 1);
 
-  const bigLabel = (
-    <span className="lbl lbl-lg" style={{ background: st.bg }}>
-      {run.status === 'paused'
-        ? <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="3.5" width="2.5" height="9" rx="0.5" fill="#FFFFFF" /><rect x="9" y="3.5" width="2.5" height="9" rx="0.5" fill="#FFFFFF" /></svg>
-        : <Icon name={run.status === 'completed' ? 'check' : run.status === 'failed' ? 'x' : run.status === 'stopped' ? 'alert' : 'clock'} color="#FFFFFF" />}
-      {st.text}
-    </span>
-  );
+  const act = async (label, fn) => {
+    setBusy(label); setError('');
+    try { await fn(); } catch (e) { setError(e.message || String(e)); }
+    setBusy('');
+  };
+  const pauseText = run.pausing ? 'Pausing…' : run.status === 'paused' ? 'Resume run' : 'Pause run';
 
   const banners = [];
+  if (error) banners.push(<Flash key="err" tone="danger" iconColor="var(--red-text)">{error}</Flash>);
   if (openPrs.length) {
     banners.push(
-      <Flash key="pr" icon="pr" action={<Button size="sm" href={'#/pr/' + openPrs[0].id}>Review pull request</Button>}>
+      <Flash key="pr" icon="pr" action={<Button size="sm" variant="primary" href={'#/pr/' + openPrs[0].id}>Review pull request</Button>}>
         <span className="strong">{plural(openPrs.length, 'pull request')}</span>{openPrs.length === 1 ? ' is' : ' are'} waiting for your review
       </Flash>,
     );
   }
+  if (run.pausing) banners.push(<Flash key="pausing" tone="info" icon="clock" iconColor="var(--accent)">Pausing after the current step. A model call that has started finishes first.</Flash>);
+  if (run.stopping) banners.push(<Flash key="stopping" tone="info" icon="clock" iconColor="var(--accent)">Stopping at the next budget check. Everything recorded so far is kept.</Flash>);
   if (run.status === 'stopped') {
     banners.push(
-      <Flash key="stop" tone="danger" iconColor="#D1242F">
-        <span className="strong">{run.statusNote}.</span>{' The run stopped and saved its evidence. '}
+      <Flash key="stop" tone="danger" iconColor="var(--red-text)">
+        <span className="strong">{run.statusNote || 'Stopped'}.</span>{' The run stopped and saved its evidence. '}
         {unresolved.length ? <>Unresolved: {unresolved.map((x, i) => <React.Fragment key={x.id}>{i ? ', ' : ''}<a href={'#/evidence/' + x.id}>{lc(x.kind)}</a></React.Fragment>)}.</> : null}
       </Flash>,
     );
   }
-  if (run.status === 'failed') {
-    banners.push(<Flash key="fail" tone="danger" iconColor="#D1242F"><span className="strong">{run.statusNote || 'Run failed'}.</span>{' Nothing was attacked or changed. '}{exp.cancelledNote || ''}</Flash>);
-  }
+  if (run.status === 'failed') banners.push(<Flash key="fail" tone="danger" iconColor="var(--red-text)"><span className="strong">{run.statusNote || 'Run failed'}.</span>{run.remote ? ' Details are in Activity.' : ' Nothing was attacked or changed. '}{exp.cancelledNote || ''}</Flash>);
   if (run.status === 'completed') {
     banners.push(
-      <Flash key="done" tone="success" icon="check" iconColor="#1A7F37">
+      <Flash key="done" tone="success" icon="check" iconColor="var(--green-text)">
         <span className="strong">Run finished.</span>{' ' + m.repaired + ' of ' + m.findings + ' findings repaired, ' + m.merged + ' merged. '}
         {unresolved.length ? <>Unresolved: {unresolved.map((x, i) => <React.Fragment key={x.id}>{i ? ', ' : ''}<a href={'#/evidence/' + x.id}>{lc(x.kind)}</a></React.Fragment>)}.</> : null}
       </Flash>,
@@ -81,8 +137,8 @@ export default function RunOverview({ runId }) {
   }
   if (run.status === 'queued') {
     banners.push(
-      <Flash key="queued" tone="info" icon="clock" iconColor="#0969DA" action={<Button size="sm" icon="play" onClick={() => api.startRun(run.id)}>Start now</Button>}>
-        <span className="strong">Queued.</span>{prevRun ? ' Starts when ' + runTitle(state, prevRun) + ' finishes.' : ' Waiting to start.'}
+      <Flash key="queued" tone="info" icon="clock" iconColor="var(--accent)" action={run.remote ? null : <Button size="sm" icon="play" onClick={() => api.startRun(run.id)}>Start now</Button>}>
+        <span className="strong">Queued.</span>{run.remote ? ' The backend runs one experiment at a time; this one starts when the runner is free.' : prevRun ? ' Starts when ' + runTitle(state, prevRun) + ' finishes.' : ' Waiting to start.'}
       </Flash>,
     );
   }
@@ -90,7 +146,7 @@ export default function RunOverview({ runId }) {
   const teamRow = (t) => {
     const pick = exp.models[t];
     const used = f ? f.usage[t] || 0 : 0;
-    const lim = Number(exp.limits.tokens[t]) || 0;
+    const lim = teamLimit(exp, t);
     const p = lim ? Math.round((used / lim) * 100) : 0;
     const [text, tone] = teams[t];
     return (
@@ -106,9 +162,9 @@ export default function RunOverview({ runId }) {
         <div className="team-usage">
           <div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>Tokens</span>
-            <span><span className="strong" style={{ color: '#1F2328' }}>{fmtNum(used)}</span>{' / ' + fmtNum(lim)}</span>
+            <span><span className="strong" style={{ color: 'var(--label)' }}>{fmtNum(used)}</span>{lim ? ' / ' + fmtNum(lim) : ' · no limit'}</span>
           </div>
-          <Bar pct={p} color={TEAM[t].dot} label={p + '% of the ' + TEAM[t].name.toLowerCase() + ' token limit used'} />
+          <Bar pct={p} color={TEAM[t].dot} label={lim ? p + '% of the ' + TEAM[t].name.toLowerCase() + ' token limit used' : 'No token limit'} />
         </div>
       </div>
     );
@@ -116,9 +172,7 @@ export default function RunOverview({ runId }) {
 
   const main = (
     <div className="stack">
-      <Box title="Teams" right={f ? 'Current vulnerability' : 'Whole run'}>
-        {TEAMS.map(teamRow)}
-      </Box>
+      <Box title="Teams" right={f ? 'Current vulnerability' : 'Whole run'}>{TEAMS.map(teamRow)}</Box>
 
       <Box
         title={f ? f.kind : (run.status === 'queued' ? 'Not started' : 'Finding vulnerabilities')}
@@ -139,7 +193,7 @@ export default function RunOverview({ runId }) {
               {expanded ? (
                 <div className="job-lines">
                   {j.lines.map(([t, tone], i) => <span key={i} style={{ color: LINE[tone] || LINE[''] }}>{t}</span>)}
-                  {j.prId ? <a href={'#/pr/' + j.prId} style={{ fontFamily: 'inherit' }}>Open the pull request</a> : null}
+                  {j.prId ? <a href={'#/pr/' + j.prId} style={{ fontFamily: 'var(--font)' }}>Open the pull request</a> : null}
                 </div>
               ) : null}
             </div>
@@ -151,18 +205,17 @@ export default function RunOverview({ runId }) {
         {findings.length ? (
           <div className="table-wrap">
             <table className="table stacked">
-              <thead>
-                <tr><th scope="col">Finding</th><th scope="col">Endpoint</th><th scope="col" className="num">Attempts</th><th scope="col">Status</th></tr>
-              </thead>
+              <thead><tr><th scope="col">Finding</th><th scope="col">Endpoint</th><th scope="col" className="num">Attempts</th><th scope="col">Status</th></tr></thead>
               <tbody>
                 {findings.map((x) => {
-                  const [text, tone] = FINDING_STATUS[x.status] || ['', 'default'];
+                  const [text, tone] = FINDING_STATUS[x.status] || [x.status, 'default'];
                   const on = f && f.id === x.id && findings.length > 1;
                   return (
                     <tr key={x.id} className={'clickable' + (on ? ' focused' : '')} onClick={() => { setFocus(x.id); setOpenKey(undefined); }}>
                       <td className="lead strong">
                         <button type="button" onClick={(e) => { e.stopPropagation(); setFocus(x.id); setOpenKey(undefined); }} aria-pressed={!!on}
                           style={{ border: 0, padding: 0, background: 'none', font: 'inherit', fontWeight: 600, color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>{x.kind}</button>
+                        {x.requirementId ? <div className="small muted" style={{ fontWeight: 400 }}>{x.requirementId}</div> : null}
                       </td>
                       <td data-label="Endpoint" className="mono small muted">{x.endpoint}</td>
                       <td data-label="Attempts" className="num">{x.attempts + ' of ' + maxAttempts(exp)}</td>
@@ -173,29 +226,27 @@ export default function RunOverview({ runId }) {
               </tbody>
             </table>
           </div>
-        ) : <Empty>{run.status === 'queued' ? 'No findings yet. The red team starts after the preflight.' : run.status === 'failed' ? 'No findings: the run stopped at the preflight.' : 'The red team is still looking.'}</Empty>}
+        ) : <Empty>{run.status === 'queued' ? 'No findings yet. The red team starts after the preflight.' : run.status === 'failed' ? 'No findings: the run stopped before the assessment.' : finished ? 'No vulnerabilities were confirmed.' : 'The red team is still looking.'}</Empty>}
       </Box>
 
-      <Box title="Results" titleExtra={<Label tone="accent">Simulated</Label>} right={isFinished(run) ? 'Final' : 'So far'}>
+      <Box title="Results" titleExtra={run.remote ? <Label tone="success">Backend measures</Label> : <Label tone="accent">Simulated</Label>} right={finished ? 'Final' : 'So far'}>
         <div className="metrics">
           {[
             ['Repair success', fmtPct(m.repairRate), m.findings ? m.repaired + ' of ' + m.findings + ' findings' : 'No findings yet'],
-            ['Functional success', fmtPct(m.functionalRate), m.validations ? 'across ' + plural(m.validations, 'validation') : 'No validations yet'],
+            ['Functional success', fmtPct(m.functionalRate), m.validations ? 'across ' + plural(m.validations, 'validation') : run.remote ? 'after merging' : 'No validations yet'],
             ['Regressions', String(m.regressions), 'fixes that broke a feature'],
-            ['Time', fmtShort(m.timeMs), 'simulated run time'],
+            ['Time', fmtShort(m.timeMs), run.remote ? 'active repair time' : 'simulated run time'],
             ['Tokens', fmtNum(m.tokens), 'all three teams'],
-            ['Cost', fmtCost(m.cost), 'at sample prices'],
-          ].map(([l, v, sub]) => (
-            <div className="metric" key={l}><span className="metric-l">{l}</span><span className="metric-v">{v}</span><span className="metric-l">{sub}</span></div>
-          ))}
+            ['Cost', fmtCost(m.cost), run.remote ? 'from model pricing' : 'at sample prices'],
+          ].map(([l, v, sub]) => <div className="metric" key={l}><span className="metric-l">{l}</span><span className="metric-v">{v}</span><span className="metric-l">{sub}</span></div>)}
         </div>
-        <div className="row small muted" style={{ borderTop: '1px solid #D1D9E0' }}>
+        <div className="row small muted">
           {exp.name + ' · '}
           {es.n ? plural(es.n, 'finished run') + ': repair success ' + fmtPct(es.repairRate) + ', functional success ' + fmtPct(es.functionalRate) + ', ' + fmtShort(es.timeMs) + ' and ' + fmtNum(es.tokens) + ' tokens on average.' : 'no finished runs yet.'}
         </div>
       </Box>
 
-      <Box title="Single-pass vs iterative" titleExtra={<Label tone="accent">Simulated</Label>} right="Average per finished run">
+      <Box title="Single-pass vs iterative" titleExtra={run.remote ? null : <Label tone="accent">Simulated</Label>} right="Average per finished run">
         <div className="table-wrap">
           <table className="table stacked">
             <thead><tr><th scope="col">Method</th><th scope="col" className="num">Runs</th><th scope="col" className="num">Repair success</th><th scope="col" className="num">Functional success</th><th scope="col" className="num">Regressions</th><th scope="col" className="num">Time</th><th scope="col" className="num">Tokens</th><th scope="col" className="num">Cost</th></tr></thead>
@@ -219,8 +270,10 @@ export default function RunOverview({ runId }) {
     </div>
   );
 
+  const link = state.link || {};
   const aside = (
     <Side>
+      <TokenMeter state={state} run={run} exp={exp} findings={findings} />
       <SideSection title="Summary">
         <KV rows={[
           ['Findings confirmed', String(confirmed.length)],
@@ -244,21 +297,27 @@ export default function RunOverview({ runId }) {
       <SideSection title="Limits" right={<a href={'#/run/' + run.id + '/settings'} className="small">Settings</a>}>
         <KV rows={[
           ['Repair time', exp.limits.time + (exp.limits.unit === 'hours' ? ' h' : ' min')],
-          ['Tokens', fmtNum(tokTotal)],
+          ['Tokens', tokTotal ? fmtNum(tokTotal) : 'Per team'],
           ['Fix attempts', String(maxAttempts(exp))],
         ]} />
       </SideSection>
-      <SideSection title="Simulation" right={<Label tone="accent">Simulated</Label>}>
-        <div className="stack-8">
-          <label htmlFor="sim-speed" className="small muted">Clock speed for every simulated run</label>
-          <Select id="sim-speed" value={String(state.settings.speed)} onChange={(e) => dispatch({ type: 'settings/set', key: 'speed', value: Number(e.target.value) })}>
-            <option value="60">1 second = 1 minute</option>
-            <option value="300">1 second = 5 minutes</option>
-            <option value="1200">1 second = 20 minutes</option>
-          </Select>
-          <p className="hint">No real model is called and nothing is attacked. Results use seeded randomness, so the same settings replay the same way.</p>
-        </div>
-      </SideSection>
+      {run.remote ? (
+        <SideSection title="Connection" right={<Label tone={link.status === 'error' ? 'danger' : 'success'}>{link.status === 'error' ? 'Offline' : 'Live'}</Label>}>
+          <p className="hint">Guardian backend {link.base ? <code className="mono">{link.base}</code> : 'through the dev server'}{run.simulatedTarget ? ', simulated target application.' : ', real target application.'} Updates every 2 seconds.</p>
+        </SideSection>
+      ) : (
+        <SideSection title="Simulation" right={<Label tone="accent">Simulated</Label>}>
+          <div className="stack-8">
+            <label htmlFor="sim-speed" className="small muted">Clock speed for every simulated run</label>
+            <Select id="sim-speed" value={String(state.settings.speed)} onChange={(e) => dispatch({ type: 'settings/set', key: 'speed', value: Number(e.target.value) })}>
+              <option value="60">1 second = 1 minute</option>
+              <option value="300">1 second = 5 minutes</option>
+              <option value="1200">1 second = 20 minutes</option>
+            </Select>
+            <p className="hint">No real model is called and nothing is attacked. Connect the Guardian backend in Settings → Runner.</p>
+          </div>
+        </SideSection>
+      )}
     </Side>
   );
 
@@ -267,22 +326,31 @@ export default function RunOverview({ runId }) {
       <PageHead
         crumbs={[['Runs', '#/runs'], [exp.name]]}
         title={runTitle(state, run)}
-        titleExtra={bigLabel}
+        titleExtra={<Label large tone={st.tone} icon={STATUS_ICON[run.status] || 'clock'}>{run.pausing ? 'Pausing' : st.text}</Label>}
         sub={<>
-          <span><span className="strong" style={{ color: '#1F2328' }}>{exp.name}</span>{' on ' + exp.appName + ' · ' + runWhen(run)}</span>
-          <DataLabel sample={run.sample} simulated={!run.sample} />
+          <span><span className="strong" style={{ color: 'var(--label)' }}>{exp.name}</span>{' on ' + exp.appName + ' · ' + runWhen(run)}</span>
+          <SourceLabel item={run} />
         </>}
         actions={<>
           {canPause ? (
-            <Button onClick={() => (run.status === 'paused' ? api.resumeRun(run.id) : api.pauseRun(run.id))} style={{ boxShadow: 'none' }}>
-              {run.status === 'paused' ? 'Resume run' : 'Pause run'}
+            <Button disabled={!!busy || run.pausing} onClick={() => act('pause', () => (run.status === 'paused' || run.pausing ? api.resumeRun(run.id) : api.pauseRun(run.id)))} icon={run.status === 'paused' ? 'play' : 'pause'}>
+              {pauseText}
             </Button>
           ) : null}
+          {!finished ? <Button className="btn-danger" icon="stop" iconColor="var(--red-text)" disabled={!!busy || run.stopping} onClick={() => setConfirmStop(true)}>Stop</Button> : null}
           <Button href={'#/run/' + run.id + '/settings'} icon="gear">Run settings</Button>
         </>}
       />
       {banners.length ? <div className="banner-wrap">{banners}</div> : null}
       <Layout main={main} aside={aside} />
+      {confirmStop ? (
+        <Dialog title="Stop this run?" onClose={() => setConfirmStop(false)} footer={<>
+          <Button onClick={() => setConfirmStop(false)}>Keep running</Button>
+          <Button className="btn-danger-solid" onClick={() => { setConfirmStop(false); act('stop', () => api.stopRun(run.id)); }}>Stop run</Button>
+        </>}>
+          <p className="p0">The run stops {run.remote ? 'at its next budget check' : 'now'}. Everything recorded so far is kept, and findings without an approved fix are reported as unresolved. This cannot be undone.</p>
+        </Dialog>
+      ) : null}
     </main>
   );
 }

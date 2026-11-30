@@ -11,11 +11,12 @@ import Settings from './pages/Settings.jsx';
 import PullRequest from './pages/PullRequest.jsx';
 import Patch from './pages/Patch.jsx';
 import Evidence from './pages/Evidence.jsx';
+import TokenUsage from './pages/TokenUsage.jsx';
 
 // Hash routes:
 //   #/runs  #/new  #/new/models  #/new/limits  #/new/review
 //   #/run (current run)  #/run/:id  #/run/:id/settings
-//   #/activity  #/feedback  #/settings
+//   #/activity  #/tokens  #/feedback  #/settings
 //   #/pr/:id  #/patch/:id  #/patch/:id/tests  #/evidence/:findingId
 const STEPS = { models: 2, limits: 3, review: 4 };
 
@@ -32,6 +33,7 @@ function route(parts) {
       ? { section: 'runs', page: <RunSettings key={'rs' + b} runId={b} /> }
       : { section: 'runs', page: <RunOverview key={'run' + (b || '')} runId={b} /> };
     case 'activity': return { section: 'activity', page: <Activity /> };
+    case 'tokens': return { section: 'tokens', page: <TokenUsage /> };
     case 'feedback': return { section: 'feedback', page: <FeedbackLoop /> };
     case 'settings': return { section: 'settings', page: <Settings /> };
     case 'pr': return { section: 'runs', page: <PullRequest key={'pr' + b} prId={b} /> };
@@ -60,7 +62,7 @@ export default function App() {
     <StoreProvider>
       <div className="app">
         <Header section={section} />
-        {page}
+        <div className="content glass">{page}</div>
       </div>
     </StoreProvider>
   );

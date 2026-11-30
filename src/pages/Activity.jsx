@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/store.jsx';
 import { getRun, getExp, getModel, runEvents, runFindings, runTitle, sortedRuns } from '../store/selectors.js';
-import { Box, Button, DataLabel, Empty, FilterTabs, Label, PageHead, Select } from '../components/ui.jsx';
+import { Box, Button, Empty, FilterTabs, Label, PageHead, Select, SourceLabel } from '../components/ui.jsx';
 import { TEAM } from '../theme.js';
 import { fmtClock, fmtDay } from '../format.js';
 
@@ -43,7 +43,7 @@ export default function Activity() {
       <PageHead
         crumbs={[['Runs', '#/runs'], [runTitle(state, run), '#/run/' + run.id], ['Activity']]}
         title="Activity"
-        label={<DataLabel sample={run.sample} simulated={!run.sample} />}
+        label={<SourceLabel item={run} />}
         actions={
           <div className="toolbar-pick">
             <label htmlFor="run-pick">Run</label>

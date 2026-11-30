@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store/store.jsx';
-import { Box, Button, Card, Code, Dot, Field, Hr, KV, Layout, NumberStepper, PageHead, Select, Side, SideSection, Counter } from '../components/ui.jsx';
+import { Box, Button, Card, Code, Dot, Field, Flash, Hr, KV, Layout, NumberStepper, PageHead, Select, Side, SideSection, Counter, Switch } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
 import ModelPicker from '../components/ModelPicker.jsx';
 import { EFFORT_LABEL } from '../api/catalog.js';
@@ -10,6 +10,17 @@ import { fmtNum } from '../format.js';
 const STEP_NAMES = ['Setup', 'Models', 'Limits', 'Review'];
 const STEP_ROUTES = ['#/new', '#/new/models', '#/new/limits', '#/new/review'];
 const CHECKS = ['Isolated runner', 'Protected test suites', 'Red team model', 'Blue team model', 'Validation team model', 'Git repository'];
+const METHODS = [
+  ['single', 'runs', 'Single-pass AI', 'One attempt per finding'],
+  ['iterative', 'sync', 'Iterative AI repair', 'Retries with feedback until the checks pass'],
+];
+// Arms the Guardian backend also offers (Chapter 3 compares them with the AI methods).
+const BACKEND_METHODS = [
+  ['unmodified', 'eye', 'Unmodified application', 'Measure only: no repair is attempted'],
+  ['baseline', 'file', 'Non-AI baseline fix', 'Apply the registered baseline fix (a hook in the backend)'],
+];
+const ARM = { single: 'single_pass', iterative: 'loop', unmodified: 'unmodified', baseline: 'baseline' };
+const METHOD_TEXT = { single: 'Single-pass AI', iterative: 'Iterative AI repair', unmodified: 'Unmodified application', baseline: 'Non-AI baseline fix' };
 const num = (x) => { const n = Number(x); return isFinite(n) && n > 0 ? n : 0; };
 const ok = (x) => num(x) > 0;
 
@@ -25,6 +36,7 @@ function initialDraft(state, start) {
     effort: { red: 'xhigh', blue: 'xhigh', validation: 'xhigh' },
     time: filledLimits ? '12' : '', unit: 'hours', evalMin: filledLimits ? '10' : '', attempts: filledLimits ? '3' : '',
     redTok: filledLimits ? '40000' : '', blueTok: filledLimits ? '60000' : '', valTok: filledLimits ? '20000' : '', ask: true,
+    simulate: true,
   };
 }
 
@@ -34,8 +46,12 @@ export default function NewExperiment({ start }) {
   const [d, setD] = useState(() => initialDraft(state, start));
   const [open, setOpen] = useState(null);
   const [tried, setTried] = useState(false);
-  const [checks, setChecks] = useState({ done: 0, checking: false });
+  const [checks, setChecks] = useState({ done: 0, checking: false, failed: {} });
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
   const timer = useRef(null);
+  const remote = !!(state.link && state.link.mode === 'guardian');
+  const defaults = (state.meta && state.meta.limits) || null;
 
   useEffect(() => { if (state.ui.draft) dispatch({ type: 'ui/draft', draft: null }); }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -50,7 +66,10 @@ export default function NewExperiment({ start }) {
   const patch = (obj) => setD((x) => Object.assign({}, x, obj));
 
   // ---- derived
-  const enabledModels = state.models.filter((m) => m.enabled);
+  // Connected: every model the backend knows, unavailable ones greyed out; the mock model only for simulated runs.
+  const pickable = (m) => m.enabled && (!m.mock || d.simulate);
+  const listed = remote ? state.models.filter((m) => !(state.settings.hiddenModels || {})[m.id]) : state.models.filter((m) => m.enabled);
+  const enabledModels = listed.filter(pickable);
   const model = (team) => enabledModels.find((m) => m.id === d.models[team]) || null;
   const chosen = { red: model('red'), blue: model('blue'), validation: model('validation') };
   const allModels = TEAMS.every((t) => chosen[t]);
@@ -62,13 +81,13 @@ export default function NewExperiment({ start }) {
   const r = num(d.redTok), b = num(d.blueTok), va = num(d.valTok), total = r + b + va;
   const pct = (x) => (total > 0 ? Math.round((x / total) * 1000) / 10 : 0);
   const invalid = (x) => step === 3 && tried && !ok(x);
-  const methodText = d.method === 'iterative' ? 'Iterative AI repair' : 'Single-pass AI';
+  const methodText = METHOD_TEXT[d.method] || d.method;
   const modelName = (t) => (chosen[t] ? chosen[t].name : 'Not chosen');
-  const note = (t) => (!chosen[t] ? '' : chosen[t].local ? 'Local' : EFFORT_LABEL[d.effort[t]]);
+  const note = (t) => (!chosen[t] ? '' : chosen[t].local ? 'Local' : EFFORT_LABEL[remote ? chosen[t].effort || 'xhigh' : d.effort[t]] || '');
   const blocked = (step === 2 && !allModels) || (step === 3 && missing > 0);
   const blockText = step === 2 ? 'Choose a model for each team to continue' : missing === 1 ? '1 limit is still empty' : missing + ' limits are still empty';
-  const allPassed = checks.done >= CHECKS.length;
-  const ready = allModels && missing === 0 && allPassed;
+  const allPassed = checks.done >= CHECKS.length && !Object.keys(checks.failed || {}).length;
+  const ready = allModels && missing === 0 && allPassed && !creating;
   const dash = '–';
 
   const next = () => {
@@ -76,20 +95,43 @@ export default function NewExperiment({ start }) {
     if (blocked) return;
     setStep(Math.min(4, step + 1));
   };
-  const runChecks = () => {
+  const runChecks = async () => {
     clearTimeout(timer.current);
-    setChecks({ done: 0, checking: true });
-    const tick = (i) => { timer.current = setTimeout(() => { setChecks({ done: i, checking: i < CHECKS.length }); if (i < CHECKS.length) tick(i + 1); }, 450); };
-    tick(1);
+    setChecks({ done: 0, checking: true, failed: {} });
+    if (!remote) { // demo: simulated checks
+      const tick = (i) => { timer.current = setTimeout(() => { setChecks({ done: i, checking: i < CHECKS.length, failed: {} }); if (i < CHECKS.length) tick(i + 1); }, 450); };
+      tick(1);
+      return;
+    }
+    // connected: ask the backend
+    const failed = {};
+    const wait = () => new Promise((res) => { timer.current = setTimeout(res, 250); });
+    const steps = [
+      async () => { await api.health(); },
+      async () => { const set = await api.requirements(app.requirementSet); if (!set.acceptance_tests || !set.acceptance_tests.length) throw new Error('no acceptance tests'); },
+      ...TEAMS.map((t) => async () => { const m = chosen[t]; if (!m) throw new Error('not chosen'); if (!m.available && !d.simulate) throw new Error(m.availability || 'not available'); }),
+      async () => { if (!d.simulate && !app.repo) throw new Error('no workspace configured'); },
+    ];
+    for (let i = 0; i < steps.length; i++) {
+      try { await steps[i](); } catch (e) { failed[i] = e.message || 'failed'; }
+      setChecks({ done: i + 1, checking: i + 1 < steps.length, failed: Object.assign({}, failed) });
+      await wait();
+    }
   };
-  const create = () => {
+  const create = async () => {
     if (!ready) return;
-    const ids = api.createExperiment({
-      appId: app.id, method: d.method, nRuns, ask: d.ask,
-      models: { red: { id: chosen.red.id, effort: d.effort.red }, blue: { id: chosen.blue.id, effort: d.effort.blue }, validation: { id: chosen.validation.id, effort: d.effort.validation } },
-      limits: { time: num(d.time), unit: d.unit, evalMin: num(d.evalMin), attempts: nAtt, tokens: { red: r, blue: b, validation: va } },
-    });
-    window.location.hash = '#/run/' + ids.runIds[0];
+    setCreating(true); setError('');
+    try {
+      const ids = await api.createExperiment({
+        appId: app.id, requirementSet: app.requirementSet, method: d.method, arm: ARM[d.method], nRuns, ask: d.ask, simulate: d.simulate,
+        models: { red: { id: chosen.red.id, effort: d.effort.red }, blue: { id: chosen.blue.id, effort: d.effort.blue }, validation: { id: chosen.validation.id, effort: d.effort.validation } },
+        limits: { time: num(d.time), unit: d.unit, evalMin: num(d.evalMin), attempts: nAtt, tokens: { red: r, blue: b, validation: va } },
+      });
+      window.location.hash = '#/run/' + ids.runIds[0];
+    } catch (e) {
+      setError(e.message || String(e));
+      setCreating(false);
+    }
   };
 
   // ---- step indicator
@@ -104,7 +146,7 @@ export default function NewExperiment({ start }) {
                 {n < step ? <StatusIcon kind="done" size={20} /> : <span aria-hidden="true" className={'step-num ' + (n === step ? 'current' : 'todo')}>{n}</span>}
                 <span className="step-name">{name}</span>
               </button>
-              {n < 4 ? <Icon name="chevron" color="#8C959F" /> : null}
+              {n < 4 ? <Icon name="chevron" color="var(--label-3)" /> : null}
             </li>
           );
         })}
@@ -119,20 +161,20 @@ export default function NewExperiment({ start }) {
         <Select id="app-profile" className="w-440" value={app ? app.id : ''} onChange={(e) => patch({ appId: e.target.value })}>
           {state.applications.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
-        <p className="hint">Pinned to commit <Code>{app ? app.commit : dash}</Code>{' · '}<a href="#/settings">Manage applications</a></p>
+        <p className="hint">{remote ? <>Base branch <Code>{app ? app.commit : dash}</Code>{app && app.baseUrl ? <>{' at '}<Code>{app.baseUrl}</Code></> : null}{' \u00b7 set in config/targets.yaml'}</> : <>Pinned to commit <Code>{app ? app.commit : dash}</Code>{' \u00b7 '}<a href="#/settings">Manage applications</a></>}</p>
       </Field>
       <Hr />
       <div className="stack-8">
         <h2 className="h2s">Requirements to keep</h2>
         <ul className="list tight" style={{ gap: 6 }}>
-          {(app ? app.requirements : []).map((req) => <li key={req}><Icon name="check" color="#1A7F37" />{req}</li>)}
+          {(app ? app.requirements : []).map((req) => <li key={req}><Icon name="check" color="var(--green-text)" />{req}</li>)}
           {app && app.requirements.length === 0 ? <li className="muted">None listed for this application</li> : null}
         </ul>
       </div>
       <Hr />
       <fieldset style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}>
         <legend className="strong" style={{ padding: 0, marginBottom: 4 }}>Repair method</legend>
-        {[['single', 'runs', 'Single-pass AI', 'One attempt per finding'], ['iterative', 'sync', 'Iterative AI repair', 'Retries with feedback until the checks pass']].map(([k, icon, title, sub]) => (
+        {(remote ? METHODS.concat(BACKEND_METHODS) : METHODS).map(([k, icon, title, sub]) => (
           <label className="choice" key={k}>
             <input type="radio" name="method" value={k} checked={d.method === k} onChange={() => patch({ method: k })} />
             <span style={{ flex: 'none', marginTop: 1 }}><Icon name={icon} /></span>
@@ -141,27 +183,40 @@ export default function NewExperiment({ start }) {
         ))}
       </fieldset>
       <Hr />
-      <Field label="Independent runs" htmlFor="runs" start>
+      <Field label="Independent runs" htmlFor="runs" start hint={remote && defaults ? 'Chapter 3 uses ' + defaults.repetitions + ' runs; local models get seeds ' + (defaults.local_seeds || []).join(', ') + '.' : null}>
         <NumberStepper id="runs" value={d.runs} onChange={set('runs')} decLabel="Fewer runs" incLabel="More runs"
           onDec={() => patch({ runs: String(Math.max(1, nRuns - 1)) })} onInc={() => patch({ runs: String(Math.min(20, nRuns + 1)) })} />
       </Field>
+      {remote ? (
+        <>
+          <Hr />
+          <div className="row-flex" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+            <span className="col grow">
+              <span className="strong">Use the simulated target</span>
+              <span className="small muted">Runs against the backend's simulated application, so no Docker or Juice Shop checkout is needed. Real models are still called unless you pick the mock model.</span>
+            </span>
+            <Switch checked={d.simulate} onChange={() => patch({ simulate: !d.simulate })} label="Use the simulated target" />
+          </div>
+        </>
+      ) : null}
     </Card>
   );
 
   const modelsStep = (
     <Box title="Team models" right={enabledModels.length + ' models available'}>
       {TEAMS.map((t) => (
-        <ModelPicker key={t} team={t} models={enabledModels} value={chosen[t] ? chosen[t].id : null} effort={d.effort[t]}
+        <ModelPicker key={t} team={t} models={listed} isDisabled={(m) => !pickable(m)} fixedEffort={remote} value={chosen[t] ? chosen[t].id : null} effort={d.effort[t]}
           open={open === t} onToggle={() => setOpen(open === t ? null : t)} onClose={() => setOpen(null)}
           onPick={(id) => { patch({ models: Object.assign({}, d.models, { [t]: id }) }); setOpen(null); }}
           onEffort={(e) => patch({ effort: Object.assign({}, d.effort, { [t]: e }) })} />
       ))}
       {chosen.blue && chosen.validation && chosen.blue.id === chosen.validation.id ? (
-        <div role="status" className="row-flex" style={{ flexWrap: 'nowrap', padding: '12px 16px', borderTop: '1px solid rgba(212, 167, 44, 0.4)', background: '#FFF8C5', borderRadius: '0 0 6px 6px' }}>
-          <Icon name="alert" color="#9A6700" style={{ flex: 'none' }} />
+        <div role="status" className="row-flex" style={{ flexWrap: 'nowrap', padding: '12px 16px', borderTop: '1px solid color-mix(in srgb, var(--yellow) 45%, transparent)', background: 'color-mix(in srgb, var(--yellow) 16%, var(--card))', borderRadius: '0 0 6px 6px' }}>
+          <Icon name="alert" color="var(--orange-text)" style={{ flex: 'none' }} />
           Validation uses the same model as the blue team.
         </div>
       ) : null}
+      {remote ? <p className="hint" style={{ padding: '0 16px 14px' }}>Red runs the assessment, blue writes and refines patches, validation writes the extra exploit variants every patch is re-tested against. Effort and sampling come from config/models.yaml.</p> : null}
     </Box>
   );
 
@@ -191,7 +246,7 @@ export default function NewExperiment({ start }) {
                 <option value="hours">hours</option>
                 <option value="minutes">minutes</option>
               </select>
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="caret"><path d="M4.75 6.5h6.5L8 10z" fill="#59636E" /></svg>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="caret"><path d="M4.75 6.5h6.5L8 10z" fill="var(--label-2)" /></svg>
             </span>
           </div>
         </Field>
@@ -208,7 +263,7 @@ export default function NewExperiment({ start }) {
         {tokenRow('red', 'tok-red', d.redTok, 'redTok', 'e.g. 40000')}
         {tokenRow('blue', 'tok-blue', d.blueTok, 'blueTok', 'e.g. 40000')}
         {tokenRow('validation', 'tok-val', d.valTok, 'valTok', 'e.g. 40000')}
-        <div className="stack-8" style={{ padding: '12px 16px', borderTop: '1px solid #D1D9E0', background: '#F6F8FA', borderRadius: '0 0 6px 6px' }}>
+        <div className="stack-8" style={{ padding: '12px 16px', borderTop: '0.5px solid var(--sep)', background: 'var(--fill-2)', borderRadius: '0 0 6px 6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
             <span className="strong">Total</span>
             <span><span className="strong">{total > 0 ? fmtNum(total) : '0'}</span> tokens</span>
@@ -236,7 +291,7 @@ export default function NewExperiment({ start }) {
     </Card>
   );
 
-  const editBtn = (n) => <Button size="sm" icon="pencil" iconColor="#59636E" onClick={() => setStep(n)} style={{ boxShadow: 'none' }}>Edit</Button>;
+  const editBtn = (n) => <Button size="sm" icon="pencil" iconColor="var(--label-2)" onClick={() => setStep(n)} style={{ boxShadow: 'none' }}>Edit</Button>;
   const teamDd = (t) => (
     <span className="row-flex">
       <Dot color={TEAM[t].dot} />
@@ -273,7 +328,7 @@ export default function NewExperiment({ start }) {
   );
 
   // ---- sidebar
-  const sumVal = (filled, text) => [text, { fg: filled ? '#1F2328' : '#59636E', fw: filled ? 600 : 400 }];
+  const sumVal = (filled, text) => [text, { fg: filled ? 'var(--label)' : 'var(--label-2)', fw: filled ? 600 : 400 }];
   const summary = (
     <Side openBottom>
       <SideSection title="Target">
@@ -288,7 +343,7 @@ export default function NewExperiment({ start }) {
               <span className="grow col">
                 <span>{TEAM[t].name}</span>
                 <span>
-                  <span style={{ fontWeight: chosen[t] ? 600 : 400, color: chosen[t] ? '#1F2328' : '#59636E' }}>{modelName(t)}</span>
+                  <span style={{ fontWeight: chosen[t] ? 600 : 400, color: chosen[t] ? 'var(--label)' : 'var(--label-2)' }}>{modelName(t)}</span>
                   <span className="small muted" style={{ marginLeft: 6 }}>{note(t)}</span>
                 </span>
               </span>
@@ -311,20 +366,21 @@ export default function NewExperiment({ start }) {
       <SideSection title="Readiness" right={<Counter>{checks.done + '/' + CHECKS.length}</Counter>}>
         <ul className="list">
           {CHECKS.map((name, i) => {
-            const passed = i < checks.done, now = checks.checking && i === checks.done;
+            const bad = (checks.failed || {})[i];
+            const passed = i < checks.done && !bad, now = checks.checking && i === checks.done;
             return (
-              <li key={name}>
-                <StatusIcon kind={passed ? 'done' : now ? 'checking' : 'pending'} />
-                <span className="grow">{name}</span>
-                <span className="small" style={{ color: passed ? '#1A7F37' : '#59636E' }}>{passed ? 'Passed' : now ? 'Checking…' : 'Not checked'}</span>
+              <li key={name} title={bad || undefined}>
+                <StatusIcon kind={bad ? 'failed' : passed ? 'done' : now ? 'checking' : 'pending'} />
+                <span className="grow">{name}{bad ? <span className="small muted" style={{ display: 'block' }}>{bad}</span> : null}</span>
+                <span className="small" style={{ color: bad ? 'var(--red-text)' : passed ? 'var(--green-text)' : 'var(--label-2)' }}>{bad ? 'Failed' : passed ? 'Passed' : now ? 'Checking…' : 'Not checked'}</span>
               </li>
             );
           })}
         </ul>
       </SideSection>
-      <div className="stack-8" style={{ paddingTop: 16, borderTop: '1px solid #D1D9E0' }}>
+      <div className="stack-8" style={{ paddingTop: 16, borderTop: '0.5px solid var(--sep)' }}>
         <Button block onClick={runChecks} disabled={checks.checking} style={{ boxShadow: 'none' }}>{checks.checking ? 'Checking…' : checks.done > 0 ? 'Run checks again' : 'Run checks'}</Button>
-        <p className="hint">{allPassed ? (allModels && missing === 0 ? 'All checks passed. You can create the run.' : 'All checks passed, but some settings are missing.') : 'Run the checks before creating the run.'} <span>Checks are simulated.</span></p>
+        <p className="hint">{Object.keys(checks.failed || {}).length ? 'Fix the failed checks, then run them again.' : allPassed ? (allModels && missing === 0 ? 'All checks passed. You can create the run.' : 'All checks passed, but some settings are missing.') : 'Run the checks before creating the run.'} <span>{remote ? 'Checked against the Guardian backend.' : 'Checks are simulated.'}</span></p>
       </div>
     </Side>
   );
@@ -343,10 +399,11 @@ export default function NewExperiment({ start }) {
               {blocked ? <span role="status" className="block-note"><Icon name="alert" size={14} />{blockText}</span> : null}
               {step === 4 && !allModels ? <span role="status" className="block-note"><Icon name="alert" size={14} />Choose a model for each team first</span> : null}
               {step === 4 && allModels && missing > 0 ? <span role="status" className="block-note"><Icon name="alert" size={14} />Fill in every limit first</span> : null}
+              {error ? <span role="alert" className="block-note error-note"><Icon name="alert" size={14} color="var(--red-text)" />{'The backend refused: ' + error}</span> : null}
               <Button variant="invisible" href="#/runs">Cancel</Button>
               {step > 1 ? <Button variant="white" onClick={() => setStep(step - 1)}>Back</Button> : null}
               {step < 4 ? <Button variant="primary" onClick={next} disabled={blocked && step === 2} blocked={blocked}>Continue</Button> : null}
-              {step === 4 ? <Button variant="primary" onClick={create} disabled={!ready}>Create run</Button> : null}
+              {step === 4 ? <Button variant="primary" onClick={create} disabled={!ready}>{creating ? 'Creating…' : remote ? 'Create runs on the backend' : 'Create run'}</Button> : null}
             </div>
           </>
         }

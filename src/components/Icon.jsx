@@ -34,12 +34,24 @@ const PATHS = {
   beaker: <path d="M6 1.75h4M6.5 1.75v4L2.75 12.5a1.25 1.25 0 0 0 1.1 1.75h8.3a1.25 1.25 0 0 0 1.1-1.75L9.5 5.75v-4M4.5 9.5h7" />,
   chart: <path d="M2 13.5h12M4 11V7.5M7 11V4.5M10 11V8.5M13 11V6" />,
   download: <path d="M8 2v8.5M4.5 7L8 10.5 11.5 7M2.75 13.5h10.5" />,
+  gauge: <><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0" /><path d="M8 11.5l2.75-3.25" /></>,
+  stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
+  pause: <path d="M6 4v8M10 4v8" />,
+  link: <><path d="M6.5 9.5l3-3" /><path d="M7 4.75l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.25l-1 1a2.5 2.5 0 0 1-3.5-3.5l1-1" /></>,
+  sidebar: <><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" /><path d="M6 2.75v10.5" /></>,
 };
 
-export default function Icon({ name, size = 16, color = '#59636E', style, className }) {
+// Old hex colours from the first design map onto the theme's variables (light and dark).
+const COLOR = {
+  '#59636E': 'var(--label-2)', '#1F2328': 'var(--label)', '#8C959F': 'var(--label-3)', '#9A6700': 'var(--orange-text)',
+  '#D1242F': 'var(--red-text)', '#1A7F37': 'var(--green-text)', '#0969DA': 'var(--accent)', '#FFFFFF': '#FFFFFF',
+};
+
+export default function Icon({ name, size = 16, color = 'var(--label-2)', style, className }) {
+  const stroke = COLOR[color] || color;
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth="1.5"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={style} className={className}>
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" strokeWidth="1.5"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={Object.assign({ stroke }, style)} className={className}>
       {PATHS[name] || null}
     </svg>
   );
@@ -49,7 +61,7 @@ export default function Icon({ name, size = 16, color = '#59636E', style, classN
 export function Caret({ className = 'caret' }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={className}>
-      <path d="M4.75 6.5h6.5L8 10z" fill="#59636E" />
+      <path d="M5 6.25L8 9.5l3-3.25" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: 'var(--label-2)' }} />
     </svg>
   );
 }
@@ -59,7 +71,7 @@ export function StatusIcon({ kind, size = 16 }) {
   if (kind === 'done' || kind === 'passed' || kind === 'completed') {
     return (
       <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-        <circle cx="8" cy="8" r="7" fill="#1A7F37" />
+        <circle cx="8" cy="8" r="7" style={{ fill: 'var(--green)' }} />
         <path d="M4.75 8.25l2.25 2.25 4.25-4.5" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
@@ -67,7 +79,7 @@ export function StatusIcon({ kind, size = 16 }) {
   if (kind === 'failed') {
     return (
       <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-        <circle cx="8" cy="8" r="7" fill="#D1242F" />
+        <circle cx="8" cy="8" r="7" style={{ fill: 'var(--red)' }} />
         <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
     );
@@ -75,30 +87,30 @@ export function StatusIcon({ kind, size = 16 }) {
   if (kind === 'active' || kind === 'checking') {
     return (
       <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-        <circle cx="8" cy="8" r="6.25" fill="none" stroke="#D4A72C" strokeWidth="1.5" />
-        <circle cx="8" cy="8" r="3" fill="#BF8700" />
+        <circle cx="8" cy="8" r="6.25" fill="none" strokeWidth="1.5" style={{ stroke: 'var(--orange)' }} />
+        <circle cx="8" cy="8" r="3" style={{ fill: 'var(--orange)' }} />
       </svg>
     );
   }
   if (kind === 'paused') {
     return (
       <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-        <circle cx="8" cy="8" r="6.25" fill="none" stroke="#8C959F" strokeWidth="1.5" />
-        <path d="M6.5 5.75v4.5M9.5 5.75v4.5" stroke="#59636E" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="8" cy="8" r="6.25" fill="none" strokeWidth="1.5" style={{ stroke: 'var(--label-3)' }} />
+        <path d="M6.5 5.75v4.5M9.5 5.75v4.5" strokeWidth="1.5" strokeLinecap="round" style={{ stroke: 'var(--label-2)' }} />
       </svg>
     );
   }
   if (kind === 'stopped') {
     return (
       <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-        <circle cx="8" cy="8" r="7" fill="#9A6700" />
+        <circle cx="8" cy="8" r="7" style={{ fill: 'var(--orange)' }} />
         <path d="M8 4.5v4M8 11v.01" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
     );
   }
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-      <circle cx="8" cy="8" r="6.25" fill="none" stroke="#8C959F" strokeWidth="1.5" />
+      <circle cx="8" cy="8" r="6.25" fill="none" strokeWidth="1.5" style={{ stroke: 'var(--label-3)' }} />
     </svg>
   );
 }
