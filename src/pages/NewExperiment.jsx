@@ -25,11 +25,14 @@ const num = (x) => { const n = Number(x); return isFinite(n) && n > 0 ? n : 0; }
 const ok = (x) => num(x) > 0;
 
 // Starting values. Opening a later step directly (as the design's artboards do) fills the earlier steps.
+// Connected to the backend, the model menus always start empty: a filled-in menu could pick a real, paid
+// model the researcher never chose. (Duplicate as new experiment still copies the run's own models.)
 function initialDraft(state, start) {
   if (state.ui.draft) return state.ui.draft;
+  const remote = !!(state.link && state.link.mode === 'guardian');
   const enabled = state.models.filter((m) => m.enabled).map((m) => m.id);
   const pick = (id, i) => (enabled.includes(id) ? id : enabled[i] || null);
-  const filledModels = start >= 3, filledLimits = start >= 4;
+  const filledModels = start >= 3 && !remote, filledLimits = start >= 4;
   return {
     appId: (state.applications[0] || {}).id, method: 'iterative', runs: '3',
     models: filledModels ? { red: pick('gpt6-sol', 0), blue: pick('opus', 1), validation: pick('sonnet', 2) } : { red: null, blue: null, validation: null },
