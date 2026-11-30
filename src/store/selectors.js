@@ -1,6 +1,6 @@
 // Derived values read by the pages: labels, counts, per-run job lists and results metrics.
 import { VULNS, EFFORT_LABEL } from '../api/catalog.js';
-import { maxAttempts, lc, pickOf } from '../api/simulator.js';
+import { maxAttempts, lc, pickOf, runTokens } from '../api/simulator.js';
 import { TEAMS, TEAM } from '../theme.js';
 import { fmtWhen } from '../format.js';
 
@@ -15,7 +15,7 @@ export const runEvents = (s, runId) => s.events.filter((e) => e.runId === runId)
 export const runGuidance = (s, runId) => s.guidance.filter((g) => g.runId === runId).sort((a, b) => b.n - a.n);
 const idNum = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 export const isFinished = (r) => r.status === 'completed' || r.status === 'stopped' || r.status === 'failed';
-export { maxAttempts, lc, pickOf };
+export { maxAttempts, lc, pickOf, runTokens };
 // Chapter 3: the repair-rate target, checked over at least three repetitions.
 export const REPAIR_TARGET = 0.7;
 export const MIN_REPETITIONS = 3;
@@ -52,16 +52,70 @@ export const FINDING_STATUS = {
 const COUNTED = (f) => f.status !== 'confirming' && f.status !== 'not_confirmed';
 // Descriptive text for a finding: on the record (backend runs) or from the sample catalogue (demo).
 export const findingInfo = (f) => (f && (f.info || VULNS[f.key])) || { exploit: '', confirmLines: [], variants: [], request: '', response: '' };
-// A team's token limit for one vulnerability, or null when nothing limits it.
+// A team's token limit for the whole run, or null when nothing limits it.
 export const teamLimit = (exp, team) => { const n = Number(exp && exp.limits && exp.limits.tokens && exp.limits.tokens[team]); return n > 0 ? n : null; };
 
-// "GPT-6 Sol · Codex CLI · Extra high"
+/* ---------- model settings (Chapter 3, 3.4.2) ----------
+   Codex and Claude Code models: reasoning effort (Extra High to start). Local Qwen and DeepSeek models and GLM:
+   temperature, top-p and top-k (null = the model's own default). The model holds the Chapter 3 values; a run's
+   pick holds what the researcher chose: { id, effort, params, think }. */
+const pv = (v) => (v == null || v === '' ? 'default' : String(v));
+export function paramsText(p, think) {
+  if (!p) return '';
+  if ([p.temperature, p.top_p, p.top_k].every((v) => v == null || v === '')) return (think ? 'Thinking · ' : '') + 'All settings default';
+  return (think ? 'Thinking · ' : '') + 'Temp ' + pv(p.temperature) + ' · top-p ' + pv(p.top_p) + ' · top-k ' + pv(p.top_k);
+}
+export function settingsText(m, pick) {
+  if (!m) return '';
+  if (m.params) {
+    const p = (pick && pick.params) || m.params;
+    const think = pick && pick.think != null ? pick.think : !!m.think;
+    return paramsText(p, think) + (m.settingsNote && !settingsChanged(m, pick) ? ' (' + m.settingsNote + ')' : '');
+  }
+  if (m.local) return m.sampling || 'Fixed sampling settings';
+  const effort = (pick && pick.effort) || m.effort;
+  return effort ? (EFFORT_LABEL[effort] || effort) + ' effort' : m.sampling || 'Default settings';
+}
+// The editable values for a model, starting from its Chapter 3 settings.
+export const defaultSettings = (m) => ({
+  modelId: m.id, effort: m.effort || null,
+  temperature: m.params ? m.params.temperature : null, top_p: m.params ? m.params.top_p : null, top_k: m.params ? m.params.top_k : null,
+  think: !!m.think,
+});
+const nullable = (v) => (v === '' || v == null ? null : Number(v));
+// What a run records for a team: the model and the settings chosen for it.
+export function pickFromSettings(m, st) {
+  const v = st || defaultSettings(m);
+  return {
+    id: m.id, effort: m.effort ? v.effort || m.effort : null,
+    params: m.params ? { temperature: nullable(v.temperature), top_p: nullable(v.top_p), top_k: nullable(v.top_k) } : undefined,
+    think: m.canThink ? !!v.think : undefined,
+  };
+}
+// True when a pick differs from the model's Chapter 3 settings.
+export function settingsChanged(m, pick) {
+  if (!m || !pick) return false;
+  if (m.effort && pick.effort && pick.effort !== m.effort) return true;
+  if (m.params && pick.params) return ['temperature', 'top_p', 'top_k'].some((k) => nullable(pick.params[k]) !== nullable(m.params[k]));
+  return !!(m.canThink && pick.think != null && !!pick.think !== !!m.think);
+}
+// A message when an edited value is out of range, else ''.
+export function settingsError(m, st) {
+  if (!m || !st || !m.params) return '';
+  const t = st.temperature, p = st.top_p, k = st.top_k;
+  const bad = (v, ok) => v !== '' && v != null && !(isFinite(Number(v)) && ok(Number(v)));
+  if (bad(t, (x) => x >= 0 && x <= 2)) return 'Temperature must be between 0 and 2';
+  if (bad(p, (x) => x > 0 && x <= 1)) return 'Top-p must be above 0 and at most 1';
+  if (bad(k, (x) => x >= 1 && Math.floor(x) === x)) return 'Top-k must be a whole number of 1 or more';
+  return '';
+}
+// "GPT-6 Sol · Codex CLI · Extra high effort"
 export function modelLine(s, pick) {
   const m = getModel(s, pick.id);
   if (!m) return 'Unknown model';
-  return m.name + ' · ' + m.via + ' · ' + (m.local ? 'Local' : EFFORT_LABEL[pick.effort] || 'Extra high');
+  return m.name + ' · ' + m.via + ' · ' + (m.local ? 'Local' : settingsText(m, pick));
 }
-export const modelNote = (s, pick) => { const m = getModel(s, pick.id); return !m ? '' : m.local ? 'Local' : EFFORT_LABEL[pick.effort] || ''; };
+export const modelNote = (s, pick) => { const m = getModel(s, pick.id); return !m ? '' : m.local ? 'Local' : settingsText(m, pick); };
 
 // Runs list ordering: newest experiment first; inside it, unfinished runs by number, then finished runs newest first.
 export function sortedRuns(s) {
@@ -181,6 +235,7 @@ const checkLines = (p) => {
 };
 
 export function jobsFor(s, run, f) {
+  const exp = getExp(s, run);
   const st = run.step;
   const ended = isFinished(run);
   const jobs = [];
@@ -222,9 +277,10 @@ export function jobsFor(s, run, f) {
   patches.forEach((p) => {
     const n = p.attempt;
     const stoppedInFix = p.stage === 'stopped' && !p.valMs;
-    if (p.stage === 'fixing') push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'active', p.fixMs, p.feedback.map((t) => [t, '']).concat([['Editing ' + p.file, '']]));
-    else if (stoppedInFix) push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'failed', p.fixMs, [[byYou ? 'Stopped by you before the fix was ready' : 'Stopped: a limit was reached before the fix was ready', 'bad']]);
-    else push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'done', p.fixMs, [[p.file + '  +' + p.added + ' −' + p.removed, ''], [v.fixLine || p.summary.replace(/\.$/, ''), '']].concat(p.feedback.map((t) => [t, ''])));
+    const name = 'Fix attempt ' + n + (p.loop && exp && exp.method !== 'single' ? ' · loop ' + p.loop : '');
+    if (p.stage === 'fixing') push('fix' + n, name, 'Blue team', 'active', p.fixMs, p.feedback.map((t) => [t, '']).concat([['Editing ' + p.file, '']]));
+    else if (stoppedInFix) push('fix' + n, name, 'Blue team', 'failed', p.fixMs, [[byYou ? 'Stopped by you before the fix was ready' : 'Stopped: a limit was reached before the fix was ready', 'bad']]);
+    else push('fix' + n, name, 'Blue team', 'done', p.fixMs, [[p.file + '  +' + p.added + ' −' + p.removed, ''], [v.fixLine || p.summary.replace(/\.$/, ''), '']].concat(p.feedback.map((t) => [t, ''])));
 
     if (p.stage === 'fixing') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Starts when fix attempt ' + n + ' is ready', '']]);
     else if (stoppedInFix) push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Not run', '']]);
@@ -245,7 +301,10 @@ export function jobsFor(s, run, f) {
   const needsMore = !ended && (f.status === 'queued' || (f.status === 'repairing' && (!last || last.stage === 'failed' || lastRejected)));
   if (needsMore) {
     const n = f.attempts + 1;
-    push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'pending', null, [[n === 1 ? 'Waits for its turn' : 'Will use the feedback from attempt ' + (n - 1), '']]);
+    const loop = run.loop || 1;
+    const next = f.attempts < loop ? loop : loop + 1;
+    push('fix' + n, 'Fix attempt ' + n + (next && exp && exp.method !== 'single' ? ' · loop ' + next : ''), 'Blue team', 'pending', null,
+      [[n === 1 ? 'Waits for its turn in this loop' : (next && next > loop ? 'Waits for loop ' + next + '; ' : '') + 'will use the feedback from attempt ' + (n - 1), '']]);
     push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Starts when fix attempt ' + n + ' is ready', '']]);
   }
   if (!prs.some((pr) => pr.status === 'open' || pr.status === 'merged')) {
@@ -269,7 +328,8 @@ export function teamStates(s, run, f) {
   out.validation = st && f && st.kind === 'validate' && st.findingId === f.id ? working() : patches.some((p) => p.stage === 'passed') ? done : waiting;
   if (run.status === 'stopped' && f) {
     const exp = getExp(s, run);
-    TEAMS.forEach((t) => { const lim = teamLimit(exp, t); if (lim && (f.usage[t] || 0) >= lim) out[t] = ['Limit reached', 'danger']; });
+    const used = runTokens(s, run);
+    TEAMS.forEach((t) => { const lim = teamLimit(exp, t); if (lim && used[t] >= lim) out[t] = ['Limit reached', 'danger']; });
   }
   return out;
 }

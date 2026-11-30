@@ -48,7 +48,7 @@ export default function Patch({ patchId, tab }) {
           <Side>
             <SideSection title="Attempt">
               <KV rows={[
-                ['Attempt', p.attempt + ' of ' + maxAttempts(exp)],
+                ['Attempt', p.attempt + (p.loop && exp.method !== 'single' ? ' · loop ' + p.loop + ' of ' + maxAttempts(exp) : ' of ' + maxAttempts(exp))],
                 [run.remote ? 'Attempt time' : 'Fix time', p.fixMs != null ? fmtDur(p.fixMs) : '–'],
                 ['Fix tokens', p.fixTokens != null ? fmtNum(p.fixTokens) : '–'],
                 p.branch ? ['Branch', p.branch.split('/').pop()] : null,

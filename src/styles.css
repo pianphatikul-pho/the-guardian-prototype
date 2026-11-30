@@ -39,6 +39,8 @@
   --orange-text: #B25000;
   --yellow: #FFCC00;
   --purple: #AF52DE;
+  --purple-text: #8944AB;
+  --teal: #30B0C7;
   --gray: #8E8E93;
 
   --wallpaper:
@@ -81,6 +83,8 @@
     --orange-text: #FFB340;
     --yellow: #FFD60A;
     --purple: #BF5AF2;
+    --purple-text: #DA8FFF;
+    --teal: #40CBE0;
     --gray: #98989D;
     --wallpaper:
       radial-gradient(1100px 760px at 10% -8%, #18384c 0%, rgba(24, 56, 76, 0) 62%),
@@ -278,7 +282,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .lbl.tone-attention { --tone: var(--orange); --tone-text: var(--orange-text); }
 .lbl.tone-danger { --tone: var(--red); --tone-text: var(--red-text); }
 .lbl.tone-accent { --tone: var(--accent); --tone-text: var(--accent-text); }
-.lbl.tone-purple { --tone: var(--purple); --tone-text: var(--purple); }
+.lbl.tone-purple { --tone: var(--purple); --tone-text: var(--purple-text); }
 .lbl-lg { height: 30px; padding: 0 12px; gap: 6px; border-radius: 15px; font-size: 14px; font-weight: 600; }
 .ctr { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--fill-3); font-size: 11px; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .dot { flex: none; display: inline-block; border-radius: 50%; }
@@ -574,3 +578,13 @@ textarea.input { height: auto; display: block; resize: vertical; line-height: 1.
 .table.calls td { white-space: nowrap; }
 .table.calls td.wrap { white-space: normal; min-width: 160px; }
 .table.calls tr.detail-row td { white-space: normal; }
+
+/* model settings on the Models step */
+.pick-settings { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 2px 0 0 18px; padding: 10px 12px; border-radius: 10px; background: var(--fill-2); }
+.pset { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--label-2); }
+.pset-in { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+.pset-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 30px; margin-left: auto; }
+.pset-error { flex: 1 1 100%; font-size: 12px; color: var(--red-text); }
+.link-btn { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent-text); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+@media (max-width: 479px) { .pick-settings { margin-left: 0; } .pset-in { width: 84px; } .pset-state { margin-left: 0; } }

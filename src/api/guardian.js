@@ -68,13 +68,15 @@ export async function fetchSnapshot(base, previous) {
 
 const PROVIDER = { claude_code: ['Anthropic', 'Claude Code'], codex: ['OpenAI', 'Codex CLI'], ollama: ['Local', 'Ollama'], mock: ['Simulation', 'Mock'], openai_compatible: ['Z.ai', 'OpenAI-compatible API'] };
 const MAKER = (m) => (m.provider !== 'ollama' ? null : /deepseek/i.test(m.model) ? 'DeepSeek' : /qwen/i.test(m.model) ? 'Qwen' : 'Local');
+// Local models are general-purpose or coding-focused (the project's Qwen set: general 14B, coding 14B and 30B).
+const ROLE = (m) => (m.provider !== 'ollama' ? null : /coder/i.test(m.model) ? 'Coding' : 'General');
 const CATEGORY = { sql_injection: ['SQL injection', 'SQL injection'], broken_access_control: ['Broken access control', 'Access control'], path_traversal: ['Path traversal', 'Path traversal'], authentication: ['Authentication flaw', 'Authentication'] };
 export const FINDING_STATUS = { confirmed: 'queued', repairing: 'repairing', awaiting_review: 'awaiting', fixed: 'fixed', unresolved: 'unresolved', not_confirmed: 'not_confirmed' };
 const RUN_STATUS = { queued: 'queued', running: 'active', paused: 'paused', awaiting_approval: 'approval', awaiting_review: 'review', completed: 'completed', stopped: 'stopped', failed: 'failed' };
 const ARM_METHOD = { single_pass: 'single', loop: 'iterative', unmodified: 'unmodified', baseline: 'baseline' };
 const ARM_NAME = { single_pass: 'single-pass', loop: 'iterative repair', unmodified: 'unmodified', baseline: 'non-AI baseline' };
 const REASON = {
-  attempt_limit: 'Attempt limit reached', time_limit: 'Time limit reached', token_limit: 'Token limit reached', total_token_limit: 'Total token budget reached',
+  attempt_limit: 'Attempt limit reached', loop_limit: 'Repair loops used up', time_limit: 'Time limit reached', token_limit: 'Token limit reached', total_token_limit: 'Total token budget reached',
   red_token_limit: 'Red team token limit reached', validation_token_limit: 'Validation token limit reached', cost_limit: 'Cost limit reached',
   stopped_by_user: 'Stopped', failed_final_evaluation: 'Failed the final evaluation', no_repair_arm: 'Measured only', merge_failed: 'Merge failed',
   no_baseline_registered: 'No baseline fix registered', baseline_applied_unvalidated: 'Baseline applied, not validated', not_confirmed: 'Not reproducible',
@@ -84,7 +86,7 @@ export const reasonText = (r) => (r ? REASON[r] || (r.startsWith('error:') ? 'Er
 const EVENT = {
   run_started: ['system', 'Run started'], run_finished: ['system', 'Run finished'], run_failed: ['system', 'Run failed'],
   finding_confirmed: ['red', 'Confirmed vulnerability'], finding_not_confirmed: ['red', 'Not reproducible'], no_findings: ['red', 'No vulnerabilities found'],
-  attempt_started: ['blue', 'Started repair attempt'], self_refine: ['blue', 'Repair instructions refined'],
+  attempt_started: ['blue', 'Started repair attempt'], loop_started: ['system', 'Repair loop started'], self_refine: ['blue', 'Repair instructions refined'],
   attempt_passed: ['validation', 'Repair attempt passed'], attempt_failed: ['validation', 'Repair attempt failed'], final_evaluation: ['validation', 'Final evaluation'],
   pr_opened: ['system', 'Pull request opened'], pr_error: ['system', 'Pull request error'], unresolved: ['system', 'Left unresolved'],
   merged: ['you', 'Approved and merged'], merge_failed: ['system', 'Merge failed'], review_rejected: ['you', 'Changes requested'],
@@ -148,7 +150,7 @@ export function adapt(snap, local) {
       : '';
     return {
       id: m.key, providerModel: m.model, name: cleanLabel(m.label) || m.key, provider, via, local: m.provider === 'ollama' || m.provider === 'mock', mock: m.provider === 'mock',
-      sampling: sampling || (m.provider === 'openai_compatible' ? 'Default settings' : ''), price, effort: m.effort, available: m.available, availability: m.availability, enabled: m.available && !hidden[m.key],
+      sampling: sampling || (m.provider === 'openai_compatible' ? 'Default settings' : ''), role: ROLE(m), price, effort: m.effort, available: m.available, availability: m.availability, enabled: m.available && !hidden[m.key],
       downgradeTo: m.downgrade_to || null, apiKeyEnv: m.api_key_env || null,
     };
   });
@@ -216,6 +218,7 @@ export function adapt(snap, local) {
         createdAt: r.created_at * 1000, startedAt: started, finishedAt: finished,
         simMs: started ? (finished || Date.now()) - started : 0, phase: status, step: null, sample: false, remote: true, simulatedTarget: !!r.simulate,
         summary: (r.metrics && r.metrics.summary) || null, usageTotal: d.usage_total || null, usageByTeam: d.usage_by_team || null,
+        loop: r.repair_loop || null, // the backend runs repair loops for the whole run too
         modelSnapshot: r.model_snapshot || null, limitsSnapshot: lim, pendingDowngrade: r.pending_downgrade && r.pending_downgrade.team ? r.pending_downgrade : null,
         downgrades: (r.options && r.options.downgrades) || [], approvalWaitMs: ((r.options && r.options.approval_wait_seconds) || 0) * 1000,
         teamModels: ((r.options && r.options.downgrades) || []).reduce((acc, d) => Object.assign(acc, { [d.team]: d.to }), {}),
@@ -258,7 +261,7 @@ export function adapt(snap, local) {
             added: lines.filter((l) => l[0] === '+').length, removed: lines.filter((l) => l[0] === '-').length, summary: a.summary || 'Candidate patch',
             feedback: [], stage: a.passed ? 'passed' : 'failed', fixMs: ms(a.seconds), fixTokens: null, valMs: null, valTokens: null, checks,
             failNote: ((a.validation && a.validation.failed) || []).join(', '), finalPassed: a.final_passed, frozenCommit: a.frozen_commit, branch: a.branch, kind: a.kind,
-            promptVersionId: a.prompt_version_id, createdAt: ms(a.created_at), findingBackendId: f.id,
+            promptVersionId: a.prompt_version_id, createdAt: ms(a.created_at), findingBackendId: f.id, loop: a.loop || null,
           });
           if (a.review_status && a.review_status !== 'none') {
             prs.push({

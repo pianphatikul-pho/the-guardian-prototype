@@ -3,7 +3,7 @@ import { useStore } from '../store/store.jsx';
 import { Box, Button, Card, Code, Dot, Field, Flash, Hr, KV, Layout, NumberStepper, PageHead, Select, Side, SideSection, Counter, Switch } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
 import ModelPicker from '../components/ModelPicker.jsx';
-import { EFFORT_LABEL } from '../api/catalog.js';
+import { settingsText, pickFromSettings, settingsChanged, settingsError } from '../store/selectors.js';
 import { TEAMS, TEAM } from '../theme.js';
 import { fmtNum } from '../format.js';
 
@@ -37,8 +37,9 @@ function initialDraft(state, start) {
     appId: (state.applications[0] || {}).id, method: 'iterative', runs: '3',
     models: filledModels ? { red: pick('gpt6-sol', 0), blue: pick('opus', 1), validation: pick('sonnet', 2) } : { red: null, blue: null, validation: null },
     effort: { red: 'xhigh', blue: 'xhigh', validation: 'xhigh' },
+    settings: { red: null, blue: null, validation: null }, // per-team model settings; null = the Chapter 3 values
     time: filledLimits ? '5' : '', unit: 'hours', evalMin: filledLimits ? '10' : '', attempts: filledLimits ? '3' : '',
-    redTok: filledLimits ? '40000' : '', blueTok: filledLimits ? '60000' : '', valTok: filledLimits ? '20000' : '', totalTok: '', ask: true,
+    redTok: filledLimits ? '60000' : '', blueTok: filledLimits ? '120000' : '', valTok: filledLimits ? '60000' : '', totalTok: '', ask: true,
     simulate: true,
   };
 }
@@ -76,6 +77,11 @@ export default function NewExperiment({ start }) {
   const model = (team) => enabledModels.find((m) => m.id === d.models[team]) || null;
   const chosen = { red: model('red'), blue: model('blue'), validation: model('validation') };
   const allModels = TEAMS.every((t) => chosen[t]);
+  // Model settings can be edited in the demo; connected, they come from the backend's config/models.yaml.
+  const editable = !remote;
+  const settingsOf = (t) => { const v = (d.settings || {})[t]; return v && chosen[t] && v.modelId === chosen[t].id ? v : null; };
+  const pickOf = (t) => (editable ? pickFromSettings(chosen[t], settingsOf(t)) : { id: chosen[t].id, effort: chosen[t].effort || null });
+  const settingsBad = editable ? TEAMS.map((t) => (chosen[t] ? settingsError(chosen[t], settingsOf(t)) : '')).find(Boolean) || '' : '';
   const app = state.applications.find((a) => a.id === d.appId) || state.applications[0];
   const nRuns = Math.max(1, Math.min(20, Math.floor(Number(d.runs) || 1)));
   const nAtt = Math.floor(num(d.attempts));
@@ -86,11 +92,11 @@ export default function NewExperiment({ start }) {
   const invalid = (x) => step === 3 && tried && !ok(x);
   const methodText = METHOD_TEXT[d.method] || d.method;
   const modelName = (t) => (chosen[t] ? chosen[t].name : 'Not chosen');
-  const note = (t) => (!chosen[t] ? '' : chosen[t].local ? 'Local' : EFFORT_LABEL[remote ? chosen[t].effort || 'xhigh' : d.effort[t]] || '');
-  const blocked = (step === 2 && !allModels) || (step === 3 && missing > 0);
-  const blockText = step === 2 ? 'Choose a model for each team to continue' : missing === 1 ? '1 limit is still empty' : missing + ' limits are still empty';
+  const note = (t) => (!chosen[t] ? '' : settingsText(chosen[t], pickOf(t)) + (settingsChanged(chosen[t], pickOf(t)) ? ' (changed)' : ''));
+  const blocked = (step === 2 && (!allModels || !!settingsBad)) || (step === 3 && missing > 0);
+  const blockText = step === 2 ? (!allModels ? 'Choose a model for each team to continue' : settingsBad) : missing === 1 ? '1 limit is still empty' : missing + ' limits are still empty';
   const allPassed = checks.done >= CHECKS.length && !Object.keys(checks.failed || {}).length;
-  const ready = allModels && missing === 0 && allPassed && !creating;
+  const ready = allModels && !settingsBad && missing === 0 && allPassed && !creating;
   const dash = '–';
 
   const next = () => {
@@ -127,7 +133,8 @@ export default function NewExperiment({ start }) {
     try {
       const ids = await api.createExperiment({
         appId: app.id, requirementSet: app.requirementSet, method: d.method, arm: ARM[d.method], nRuns, ask: d.ask, simulate: d.simulate,
-        models: { red: { id: chosen.red.id, effort: d.effort.red }, blue: { id: chosen.blue.id, effort: d.effort.blue }, validation: { id: chosen.validation.id, effort: d.effort.validation } },
+        // Each team's model and the settings chosen for it (Chapter 3 values unless changed on the Models step).
+        models: { red: pickOf('red'), blue: pickOf('blue'), validation: pickOf('validation') },
         limits: { time: num(d.time), unit: d.unit, evalMin: num(d.evalMin), attempts: nAtt, tokens: { red: r, blue: b, validation: va }, totalTokens: num(d.totalTok) || null },
       });
       window.location.hash = '#/run/' + ids.runIds[0];
@@ -208,10 +215,10 @@ export default function NewExperiment({ start }) {
   const modelsStep = (
     <Box title="Team models" right={enabledModels.length + ' models available'}>
       {TEAMS.map((t) => (
-        <ModelPicker key={t} team={t} models={listed} isDisabled={(m) => !pickable(m)} fixedEffort={remote} value={chosen[t] ? chosen[t].id : null} effort={d.effort[t]}
+        <ModelPicker key={t} team={t} models={listed} isDisabled={(m) => !pickable(m)} value={chosen[t] ? chosen[t].id : null}
           open={open === t} onToggle={() => setOpen(open === t ? null : t)} onClose={() => setOpen(null)}
-          onPick={(id) => { patch({ models: Object.assign({}, d.models, { [t]: id }) }); setOpen(null); }}
-          onEffort={(e) => patch({ effort: Object.assign({}, d.effort, { [t]: e }) })} />
+          onPick={(id) => { patch({ models: Object.assign({}, d.models, { [t]: id }), settings: Object.assign({}, d.settings, { [t]: null }) }); setOpen(null); }}
+          editable={editable} settings={settingsOf(t)} onSettings={(v) => patch({ settings: Object.assign({}, d.settings, { [t]: Object.assign({}, v, { modelId: chosen[t].id }) }) })} />
       ))}
       {chosen.blue && chosen.validation && chosen.blue.id === chosen.validation.id ? (
         <div role="status" className="row-flex" style={{ flexWrap: 'nowrap', padding: '12px 16px', borderTop: '1px solid color-mix(in srgb, var(--yellow) 45%, transparent)', background: 'color-mix(in srgb, var(--yellow) 16%, var(--card))', borderRadius: '0 0 6px 6px' }}>
@@ -219,7 +226,8 @@ export default function NewExperiment({ start }) {
           Validation uses the same model as the blue team.
         </div>
       ) : null}
-      {remote ? <p className="hint" style={{ padding: '0 16px 14px' }}>Red runs the assessment, blue writes and refines patches, validation writes the extra exploit variants every patch is re-tested against. Effort and sampling come from config/models.yaml.</p> : null}
+      {remote ? <p className="hint" style={{ padding: '0 16px 14px' }}>Red runs the assessment, blue writes and refines patches, validation writes the extra exploit variants every patch is re-tested against. Effort and sampling come from config/models.yaml.</p>
+        : <p className="hint" style={{ padding: '0 16px 14px' }}>Each model starts with its planned settings. Change them for this experiment if you need to; the run records exactly what was used.</p>}
     </Box>
   );
 
@@ -260,12 +268,12 @@ export default function NewExperiment({ start }) {
           </div>
         </Field>
       </div>
-      <p className="hint" style={{ marginTop: 8 }}>Repair time is counted per vulnerability.</p>
+      <p className="hint" style={{ marginTop: 8 }}>Repair time is counted per vulnerability. Token limits are for the whole run.</p>
       <Hr />
-      <Box title="Token limits" right="Per vulnerability">
-        {tokenRow('red', 'tok-red', d.redTok, 'redTok', 'e.g. 40000')}
-        {tokenRow('blue', 'tok-blue', d.blueTok, 'blueTok', 'e.g. 40000')}
-        {tokenRow('validation', 'tok-val', d.valTok, 'valTok', 'e.g. 40000')}
+      <Box title="Token limits" right="For the whole run">
+        {tokenRow('red', 'tok-red', d.redTok, 'redTok', 'e.g. 60000')}
+        {tokenRow('blue', 'tok-blue', d.blueTok, 'blueTok', 'e.g. 120000')}
+        {tokenRow('validation', 'tok-val', d.valTok, 'valTok', 'e.g. 60000')}
         <div className="stack-8" style={{ padding: '12px 16px', borderTop: '0.5px solid var(--sep)', background: 'var(--fill-2)', borderRadius: '0 0 6px 6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
             <span className="strong">Total</span>
@@ -280,7 +288,7 @@ export default function NewExperiment({ start }) {
         <div className="row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 16px' }}>
           <span className="col">
             <label htmlFor="tok-total" className="strong">All teams together <span className="muted small">(optional)</span></label>
-            <span className="small muted">Total experiment budget per vulnerability. The run stops when the three teams together reach it.</span>
+            <span className="small muted">Total experiment budget for the run. The run stops when the three teams together reach it.</span>
           </span>
           <div className={'input-group w-240' + (step === 3 && tried && d.totalTok !== '' && !ok(d.totalTok) ? ' invalid' : '')}>
             <input id="tok-total" type="number" min="1" className="right" placeholder="No total budget" value={d.totalTok || ''} onChange={set('totalTok')} />
@@ -289,8 +297,10 @@ export default function NewExperiment({ start }) {
         </div>
       </Box>
       <Hr />
-      <Field label="Fix attempts per vulnerability" htmlFor="attempts" start hint={d.method === 'single' ? 'Single-pass AI always makes one attempt; this applies to iterative runs.' : null}>
-        <NumberStepper id="attempts" value={d.attempts} onChange={set('attempts')} placeholder={dash} invalid={invalid(d.attempts)} decLabel="Fewer attempts" incLabel="More attempts"
+      <Field label="Repair loops" htmlFor="attempts" start hint={d.method === 'single'
+        ? 'Single-pass AI makes one repair pass; this applies to iterative runs.'
+        : 'For the whole run, not per vulnerability. In each loop the blue team fixes every vulnerability that is still open and the validation team re-tests every fix; failed fixes go into the next loop with their test feedback.'}>
+        <NumberStepper id="attempts" value={d.attempts} onChange={set('attempts')} placeholder={dash} invalid={invalid(d.attempts)} decLabel="Fewer loops" incLabel="More loops"
           onDec={() => patch({ attempts: String(Math.max(1, (nAtt || 1) - 1)) })} onInc={() => patch({ attempts: String(Math.min(20, (nAtt || 0) + 1)) })} />
       </Field>
       <Hr />
@@ -298,7 +308,7 @@ export default function NewExperiment({ start }) {
         <input type="checkbox" checked={d.ask} onChange={() => patch({ ask: !d.ask })} />
         <span className="col">
           <span className="strong">Ask before switching a capped cloud model</span>
-          <span className="small muted">If a cloud model reaches its usage limit, the run waits for you before switching to its smaller model (Opus → Sonnet → Haiku, GPT-6 Sol → Luna). Off: it switches automatically. When any token, time or attempt limit is reached the run stops and saves its evidence.</span>
+          <span className="small muted">If a cloud model reaches its usage limit, the run waits for you before switching to its smaller model (Opus → Sonnet → Haiku, GPT-6 Sol → Luna). Off: it switches automatically. When any token or time limit is reached the run stops and saves its evidence.</span>
         </span>
       </label>
     </Card>
@@ -332,9 +342,9 @@ export default function NewExperiment({ start }) {
         {dl([
           ['Repair time', (ok(d.time) ? d.time + (d.unit === 'hours' ? (num(d.time) === 1 ? ' hour' : ' hours') : (num(d.time) === 1 ? ' minute' : ' minutes')) : dash) + ' per vulnerability'],
           ['Final evaluation time', ok(d.evalMin) ? d.evalMin + ' minutes' : dash],
-          ['Token limits', <>{(total > 0 ? fmtNum(total) : dash) + ' per vulnerability '}<span className="muted">{'· red ' + (r ? fmtNum(r) : dash) + ' · blue ' + (b ? fmtNum(b) : dash) + ' · validation ' + (va ? fmtNum(va) : dash)}</span></>],
-          ['Total budget', ok(d.totalTok) ? fmtNum(num(d.totalTok)) + ' per vulnerability, all teams' : 'None'],
-          ['Fix attempts', (d.method === 'single' ? '1' : ok(d.attempts) ? String(nAtt) : dash) + ' per vulnerability'],
+          ['Token limits', <>{(total > 0 ? fmtNum(total) : dash) + ' for the run '}<span className="muted">{'· red ' + (r ? fmtNum(r) : dash) + ' · blue ' + (b ? fmtNum(b) : dash) + ' · validation ' + (va ? fmtNum(va) : dash)}</span></>],
+          ['Total budget', ok(d.totalTok) ? fmtNum(num(d.totalTok)) + ' for the run, all teams' : 'None'],
+          ['Repair loops', d.method === 'single' ? '1 (single pass)' : (ok(d.attempts) ? String(nAtt) : dash) + ' for the whole run'],
           ['Capped cloud model', d.ask ? 'Ask before switching' : 'Switch automatically'],
         ])}
       </Box>
@@ -370,7 +380,7 @@ export default function NewExperiment({ start }) {
           ['Repair time', ...sumVal(ok(d.time), ok(d.time) ? d.time + (d.unit === 'hours' ? ' h' : ' min') : 'Not set')],
           ['Final evaluation', ...sumVal(ok(d.evalMin), ok(d.evalMin) ? d.evalMin + ' min' : 'Not set')],
           ['Tokens', ...sumVal(total > 0, total > 0 ? fmtNum(total) : 'Not set')],
-          ['Fix attempts', ...sumVal(ok(d.attempts), ok(d.attempts) ? String(nAtt) : 'Not set')],
+          ['Repair loops', ...sumVal(ok(d.attempts), ok(d.attempts) ? String(nAtt) : 'Not set')],
         ]} />
       </SideSection>
     </Side>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/store.jsx';
 import {
   getRun, getExp, getModel, runFindings, runEvents, runStatus, runTitle, runWhen, modelLine, jobsFor, teamStates,
-  FINDING_STATUS, maxAttempts, runMetrics, expSummary, methodComparison, isFinished, lc, teamLimit, pickOf, REPAIR_TARGET, MIN_REPETITIONS,
+  FINDING_STATUS, maxAttempts, runMetrics, expSummary, methodComparison, isFinished, lc, teamLimit, pickOf, REPAIR_TARGET, MIN_REPETITIONS, runTokens,
 } from '../store/selectors.js';
 import { Box, Button, Counter, Dialog, Dot, Empty, Flash, KV, Label, Layout, PageHead, Select, Side, SideSection, Bar, SourceLabel } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
@@ -13,7 +13,7 @@ const LINE = { ok: 'var(--green-text)', bad: 'var(--red-text)', '': 'var(--label
 const STATUS_ICON = { completed: 'check', failed: 'x', stopped: 'alert', paused: 'pause', queued: 'clock', approval: 'alert' };
 const modelName = (state, id) => { const m = getModel(state, id); return m ? m.name : id; };
 
-// Live token meter: what each team has spent in this run, against its budget per vulnerability.
+// Live token meter: what each team has spent in this run, against its budget for the run (Chapter 3).
 function TokenMeter({ state, run, exp, findings }) {
   const remote = run.remote;
   const live = run.status === 'active';
@@ -26,13 +26,13 @@ function TokenMeter({ state, run, exp, findings }) {
     return {
       t, tokens, calls: b ? b.calls : ledger.filter((u) => u.agent === t).length + (run.step && run.step.team === t ? 1 : 0),
       cost: b ? b.cost_usd : (tokens * ((model && model.price) || 0)) / 1e6, limit: teamLimit(exp, t),
-      peak: findings.reduce((a, f) => Math.max(a, (f.usage && f.usage[t]) || 0), 0),
+      // what counts against the budget: the blue team's repair and refinement tokens (backend), else every token
+      charged: b && t === 'blue' && b.budgeted_tokens != null ? b.budgeted_tokens : tokens,
     };
   });
   const total = teams.reduce((a, x) => a + x.tokens, 0);
   const cost = teams.reduce((a, x) => a + x.cost, 0);
   const totalLimit = Number(exp.limits.totalTokens) > 0 ? Number(exp.limits.totalTokens) : null;
-  const totalPeak = findings.reduce((a, f) => Math.max(a, TEAMS.reduce((b, t) => b + ((f.usage && f.usage[t]) || 0), 0)), 0);
   const u = run.usageTotal;
   const flagged = remote && u ? u.flagged_calls || 0 : ledger.filter((x) => x.flags).length;
   const failed = remote && u ? u.failed_calls || 0 : 0;
@@ -49,21 +49,21 @@ function TokenMeter({ state, run, exp, findings }) {
               <span className="row-flex" style={{ gap: 6, flexWrap: 'nowrap' }}><Dot color={TEAM[x.t].dot} size={8} /><b>{TEAM[x.t].name}</b></span>
               <b>{fmtNum(x.tokens)}</b>
             </div>
-            <Bar pct={x.limit ? (x.peak / x.limit) * 100 : 0} color={TEAM[x.t].dot} label={x.limit ? 'Highest use on one vulnerability: ' + Math.round((x.peak / x.limit) * 100) + '% of the ' + TEAM[x.t].name.toLowerCase() + ' limit' : 'No token limit for the ' + TEAM[x.t].name.toLowerCase()} />
-            <span className="meter-row">{x.limit ? 'Busiest vulnerability: ' + Math.round((x.peak / x.limit) * 100) + '% of ' + fmtNum(x.limit) : 'No limit set'}<span>{fmtCost(x.cost)}</span></span>
+            <Bar pct={x.limit ? (x.charged / x.limit) * 100 : 0} color={TEAM[x.t].dot} label={x.limit ? Math.round((x.charged / x.limit) * 100) + '% of the ' + TEAM[x.t].name.toLowerCase() + ' budget for this run' : 'No token limit for the ' + TEAM[x.t].name.toLowerCase()} />
+            <span className="meter-row">{x.limit ? Math.round((x.charged / x.limit) * 100) + '% of ' + fmtNum(x.limit) + ' for the run' : 'No limit set'}<span>{fmtCost(x.cost)}</span></span>
           </div>
         ))}
         {totalLimit ? (
           <div className="meter-team">
-            <div className="meter-row"><b>All teams</b><b>{fmtNum(totalPeak)}</b></div>
-            <Bar pct={(totalPeak / totalLimit) * 100} color="var(--accent)" label={'Highest use on one vulnerability: ' + Math.round((totalPeak / totalLimit) * 100) + '% of the total budget'} />
-            <span className="meter-row">{'Total budget: ' + Math.round((totalPeak / totalLimit) * 100) + '% of ' + fmtNum(totalLimit)}<span /></span>
+            <div className="meter-row"><b>All teams</b><b>{fmtNum(total)}</b></div>
+            <Bar pct={(total / totalLimit) * 100} color="var(--accent)" label={Math.round((total / totalLimit) * 100) + '% of the total budget for this run'} />
+            <span className="meter-row">{'Total budget: ' + Math.round((total / totalLimit) * 100) + '% of ' + fmtNum(totalLimit)}<span /></span>
           </div>
         ) : null}
       </div>
       <p className="hint" style={{ marginTop: 12 }}>
         {flagged || failed ? plural(flagged, 'flagged call') + (failed ? ', ' + plural(failed, 'failed call') : '') + '. ' : ''}
-        {remote ? 'From the Guardian token meter ledger. Limits apply per vulnerability.' : 'Simulated meter. Limits apply per vulnerability.'}{' '}
+        {remote ? 'From the Guardian token meter ledger. Limits are for the whole run.' : 'Simulated meter. Limits are for the whole run.'}{' '}
         <a href="#/tokens">Open token usage</a>
       </p>
     </SideSection>
@@ -180,10 +180,13 @@ export default function RunOverview({ runId }) {
     );
   }
 
+  // Token budgets are for the whole run: compare what the team has used in the run with its budget.
+  const runUsed = runTokens(state, run);
   const teamRow = (t) => {
     const pick = pickOf(run, exp, t);
     const switched = pick !== exp.models[t];
-    const used = f ? f.usage[t] || 0 : 0;
+    const b = run.remote && run.usageByTeam ? run.usageByTeam[t] : null;
+    const used = b ? (t === 'blue' ? b.budgeted_tokens : b.total_tokens) || 0 : runUsed[t];
     const lim = teamLimit(exp, t);
     const p = lim ? Math.round((used / lim) * 100) : 0;
     const [text, tone] = teams[t];
@@ -200,7 +203,7 @@ export default function RunOverview({ runId }) {
         </div>
         <div className="team-usage">
           <div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>Tokens</span>
+            <span>{t === 'blue' && run.remote ? 'Repair tokens this run' : 'Tokens this run'}</span>
             <span><span className="strong" style={{ color: 'var(--label)' }}>{fmtNum(used)}</span>{lim ? ' / ' + fmtNum(lim) : ' · no limit'}</span>
           </div>
           <Bar pct={p} color={TEAM[t].dot} label={lim ? p + '% of the ' + TEAM[t].name.toLowerCase() + ' token limit used' : 'No token limit'} />
@@ -211,11 +214,11 @@ export default function RunOverview({ runId }) {
 
   const main = (
     <div className="stack">
-      <Box title="Teams" right={f ? 'Current vulnerability' : 'Whole run'}>{TEAMS.map(teamRow)}</Box>
+      <Box title="Teams" right={f ? 'Status: current vulnerability · tokens: whole run' : 'Whole run'}>{TEAMS.map(teamRow)}</Box>
 
       <Box
         title={f ? f.kind : (run.status === 'queued' ? 'Not started' : 'Finding vulnerabilities')}
-        titleExtra={f && f.attempts > 0 ? <Label>{'Attempt ' + f.attempts + ' of ' + maxAttempts(exp)}</Label> : null}
+        titleExtra={run.loop && exp.method !== 'single' ? <Label>{'Loop ' + run.loop + ' of ' + maxAttempts(exp)}</Label> : null}
         right={f ? fmtShort(f.timeMs) + ' of ' + limitText(exp.limits.time, exp.limits.unit) + ' used' : fmtShort(run.simMs) + ' elapsed'}
       >
         {jobs.map((j) => {
@@ -355,7 +358,7 @@ export default function RunOverview({ runId }) {
           ['Repair time', exp.limits.time + (exp.limits.unit === 'hours' ? ' h' : ' min')],
           ['Tokens', tokTotal ? fmtNum(tokTotal) : 'Per team'],
           ['Total budget', Number(exp.limits.totalTokens) > 0 ? fmtNum(exp.limits.totalTokens) : 'None'],
-          ['Fix attempts', String(maxAttempts(exp))],
+          ['Repair loops', exp.method === 'single' ? '1 (single pass)' : maxAttempts(exp) + ' for the run'],
         ]} />
       </SideSection>
       {run.remote ? (

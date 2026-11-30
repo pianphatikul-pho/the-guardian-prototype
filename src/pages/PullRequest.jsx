@@ -22,7 +22,10 @@ export default function PullRequest({ prId }) {
   const p = getPatch(state, pr.patchId);
   const blue = getModel(state, exp.models.blue.id);
   const open = pr.status === 'open';
-  const attemptsLeft = maxAttempts(exp) - f.attempts;
+  // Loops count for the whole run: a rejected fix is tried again in this loop (if this vulnerability has not had
+  // its fix yet) or in the next one; with no loop left it is reported unresolved.
+  const loop = run.loop || 1;
+  const retryLoop = f.attempts < loop ? loop : loop < maxAttempts(exp) ? loop + 1 : null;
   const ended = run.status === 'completed' || run.status === 'stopped' || run.status === 'failed';
   const STATUS = { open: ['Open', 'var(--green)', 'pr'], merged: ['Merged', 'var(--purple)', 'merged'], changes: ['Changes requested', 'var(--red-text)', 'x'] };
   const [stText, stBg, stIcon] = STATUS[pr.status];
@@ -50,9 +53,9 @@ export default function PullRequest({ prId }) {
             <Field label="What should change?" htmlFor="review-comment" hint={tried && !comment.trim() ? 'Write a comment: it becomes repair guidance for the next fix attempt.' : 'Saved as a new feedback-loop guidance version and used by the next fix attempt.'}>
               <textarea id="review-comment" className={'input' + (tried && !comment.trim() ? ' invalid' : '')} rows="4" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. Keep the email lookup case-insensitive." autoFocus />
             </Field>
-            {ended || attemptsLeft <= 0 ? (
-              <Flash iconColor="var(--orange-text)">{ended ? 'This run has ended, so ' : 'All ' + maxAttempts(exp) + ' fix attempts are used, so '}{lc(f.kind)} will be reported unresolved.</Flash>
-            ) : null}
+            {ended || !retryLoop ? (
+              <Flash iconColor="var(--orange-text)">{ended ? 'This run has ended, so ' : 'All ' + maxAttempts(exp) + (maxAttempts(exp) === 1 ? ' repair loop is' : ' repair loops are') + ' used, so '}{lc(f.kind)} will be reported unresolved.</Flash>
+            ) : <p className="hint p0">{'The blue team writes a new fix in loop ' + retryLoop + ' of ' + maxAttempts(exp) + ', using your comment.'}</p>}
             <div className="row-flex" style={{ justifyContent: 'flex-end' }}>
               <Button variant="white" onClick={() => { setMode(null); setTried(false); }}>Cancel</Button>
               <Button className="btn-danger-solid" onClick={requestChanges} disabled={busy}>{busy ? 'Sending\u2026' : 'Request changes'}</Button>
@@ -100,7 +103,7 @@ export default function PullRequest({ prId }) {
             </SideSection>
             <SideSection title="This fix">
               <KV rows={[
-                ['Attempt', p.attempt + ' of ' + maxAttempts(exp)],
+                ['Attempt', p.attempt + (p.loop && exp.method !== 'single' ? ' · loop ' + p.loop + ' of ' + maxAttempts(exp) : ' of ' + maxAttempts(exp))],
                 ['Blue team', blue ? blue.name : '–'],
                 [run.remote ? 'Attempt time' : 'Fix time', dur(p.fixMs)],
                 ['Fix tokens', num(p.fixTokens != null ? p.fixTokens : f.usage && f.usage.blue)],

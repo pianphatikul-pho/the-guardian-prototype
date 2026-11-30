@@ -45,7 +45,9 @@ It follows Apple's design language (macOS look, light and dark) and is responsiv
 ## Chapter 3 rules shown in the dashboard
 - Repair time 5 hours per vulnerability; final evaluation 10 minutes, kept apart from repair time, as are review
   and approval waits. Repair-rate target 70%, checked over 3 runs (`REPAIR_TARGET`, `MIN_REPETITIONS` in selectors).
-- Budgets: each team's own token budget per vulnerability, plus an optional total for all teams.
+- Token budgets are for the whole run (3.3.6, 3.4.3 "in a run"): each team's own budget plus an optional total
+  experiment budget, accumulating across every vulnerability and loop (a vulnerability has sub-cases, so a
+  per-vulnerability budget would not fit). Repair time, fixes and cost stay per vulnerability.
 - A cloud model at its usage limit switches to its `downgradeTo` model (Opus → Sonnet → Haiku, GPT-6 Sol → Luna).
   With *Ask before switching* the run status is `approval` until the researcher answers.
 - Unnecessary blocking is counted per policy (affected / unaffected / unresolved, provisional while a run is open).
@@ -56,7 +58,8 @@ It follows Apple's design language (macOS look, light and dark) and is responsiv
   backdrop; iOS-style top bar and bottom tab bar on phones. Light and dark follow the system setting.
 - Colours are Apple system colours through CSS variables (`--accent`, `--green`, `--red`, `--orange`, `--label`,
   `--label-2`, `--sep`, `--fill` …). Status text uses the darker `--*-text` variants in light mode.
-- Team colours: red team `--red` (systemRed), blue team `--blue` (systemBlue), validation team `--green` (systemGreen).
+- Team colours: red team `--red` (systemRed), blue team `--blue` (systemBlue), validation team `--purple` (systemPurple).
+  "You" (the researcher) is `--teal`. Green is kept for status: done, passed, open, live.
 - Font: the system stack (SF Pro on Apple devices), 14px body, large titles 28px bold.
 - Controls are 30px tall with 8px corners; cards have 12px corners and hairline separators; labels are tinted capsules;
   filters and tabs are segmented controls.
@@ -66,6 +69,14 @@ It follows Apple's design language (macOS look, light and dark) and is responsiv
 
 ## Product rules (from the advisors)
 - The user picks the model for each team (red, blue, validation) and sets the token and time limits; nothing is predefined.
+- Models and their settings follow Chapter 3, section 3.4.2: GPT-6 Sol and Luna (Codex) and Claude Opus, Sonnet and
+  Haiku 5.5 (Claude Code) at Extra High effort, fixed; the local Qwen and DeepSeek models with fixed sampling; GLM-5.4
+  with its default settings. These are the starting values: on the Models step (demo) each team's settings can be
+  changed (effort, or temperature / top-p / top-k), and the run records what was used; "Changed" marks any
+  difference from Chapter 3. Connected, the settings come from the backend's `config/models.yaml`.
+- Iterative repair: the user sets the maximum number of **repair loops for the whole run** (not per
+  vulnerability). In loop n the blue team fixes every open vulnerability and the validation team re-tests each
+  fix; failures carry their feedback into loop n + 1. Single-pass is one loop. (`exp.limits.attempts` holds it.)
 - Models are chosen on their own step **before** limits: Setup → Choose models → Set limits → Review.
 - Model pickers are dropdowns, because more models will be added.
 - The run page shows a short activity summary; the Activity page has the full detail.

@@ -69,7 +69,7 @@ export default function Evidence({ findingId }) {
             </SideSection>
             <SideSection title="Repair">
               <KV rows={[
-                ['Fix attempts', f.attempts + ' of ' + maxAttempts(exp)],
+                ['Fix attempts', f.attempts + (exp.method === 'single' ? ' (single pass)' : ' in ' + maxAttempts(exp) + ' repair loops')],
                 ['Status', stText],
               ]} />
               <ul className="list" style={{ marginTop: 12 }}>

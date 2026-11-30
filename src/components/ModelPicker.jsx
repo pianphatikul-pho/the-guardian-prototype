@@ -1,10 +1,60 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { Dot, Select } from './ui.jsx';
+import { Dot, Label, Select, Switch } from './ui.jsx';
 import { TEAM } from '../theme.js';
+import { settingsText, defaultSettings, pickFromSettings, settingsChanged, settingsError } from '../store/selectors.js';
 
-// One row of the "Team models" box: team name, model dropdown (grouped, filterable), and effort or sampling.
-export default function ModelPicker({ team, models, value, effort, open, onToggle, onClose, onPick, onEffort, isDisabled, fixedEffort }) {
+const PARAMS = [['temperature', 'Temperature', '0.05', 'e.g. 0.2'], ['top_p', 'Top-p', '0.05', 'e.g. 0.9'], ['top_k', 'Top-k', '1', 'Default']];
+
+// The chosen model's settings, editable. They start at the planned (Chapter 3) values; "Reset" puts them back.
+function SettingsEditor({ team, model, value, onChange }) {
+  const t = TEAM[team];
+  const v = value || defaultSettings(model);
+  const set = (k) => (e) => onChange(Object.assign({}, v, { [k]: e.target.value }));
+  const changed = settingsChanged(model, pickFromSettings(model, v));
+  const error = settingsError(model, v);
+  const reset = () => onChange(defaultSettings(model));
+  return (
+    <div className="pick-settings" role="group" aria-label={t.name + ' model settings'}>
+      {model.effort ? (
+        <label className="pset">
+          <span>Reasoning effort</span>
+          <Select id={team + '-effort'} value={v.effort || model.effort} onChange={set('effort')} style={{ width: 150 }}>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="xhigh">Extra high</option>
+          </Select>
+        </label>
+      ) : null}
+      {model.params ? PARAMS.map(([k, label, step, ph]) => (
+        <label className="pset" key={k}>
+          <span>{label}</span>
+          <input id={team + '-' + k} type="number" step={step} min={k === 'top_k' ? 1 : 0} max={k === 'temperature' ? 2 : k === 'top_p' ? 1 : undefined}
+            className={'input pset-in' + (error && error.toLowerCase().startsWith(label.toLowerCase()) ? ' invalid' : '')}
+            placeholder={model.params[k] == null ? 'Default' : ph} value={v[k] == null ? '' : v[k]} onChange={set(k)} />
+        </label>
+      )) : null}
+      {model.canThink ? (
+        <span className="pset">
+          <span>Thinking</span>
+          <Switch checked={!!v.think} onChange={() => onChange(Object.assign({}, v, { think: !v.think }))} label={t.name + ' thinking'} stateText={v.think ? 'On' : 'Off'} />
+        </span>
+      ) : null}
+      {changed ? (
+        <span className="pset-state">
+          <Label tone="attention">Changed</Label>
+          <button type="button" className="link-btn" onClick={reset}>Reset</button>
+        </span>
+      ) : null}
+      {error ? <span className="pset-error" role="alert">{error}</span> : null}
+    </div>
+  );
+}
+
+// One row of the "Team models" box: team name, model dropdown (grouped, filterable), and the model's settings.
+// editable: the settings can be changed here (demo); connected, they come from the backend's config/models.yaml.
+export default function ModelPicker({ team, models, value, open, onToggle, onClose, onPick, isDisabled, editable, settings, onSettings }) {
   const t = TEAM[team];
   const [query, setQuery] = useState('');
   const ref = useRef(null);
@@ -42,7 +92,7 @@ export default function ModelPicker({ team, models, value, effort, open, onToggl
         <button type="button" className="trigger" aria-haspopup="true" aria-expanded={open ? 'true' : 'false'} aria-labelledby={team + '-model-label ' + team + '-model-value'} onClick={onToggle}>
           <Icon name="cpu" style={{ flex: 'none' }} />
           <span id={team + '-model-value'} className="trigger-name" style={{ fontWeight: model ? 500 : 400, color: model ? 'var(--label)' : 'var(--label-2)' }}>{model ? model.name : 'Select a model'}</span>
-          <span className="trigger-sub">{model ? model.provider + ' · ' + model.via + (model.local ? ' · Local' : '') : ''}</span>
+          <span className="trigger-sub">{model ? model.provider + ' · ' + model.via + (model.role ? ' · ' + model.role : '') + (model.local ? ' · Local' : '') : ''}</span>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}><path d="M4.75 6.5h6.5L8 10z" fill="var(--label-2)" /></svg>
         </button>
         {open ? (
@@ -70,7 +120,7 @@ export default function ModelPicker({ team, models, value, effort, open, onToggl
                       <input type="radio" name={team + '-model'} value={m.id} checked={m.id === value} disabled={off} onChange={() => !off && onPick(m.id)} onClick={() => !off && onPick(m.id)} />
                       <span style={{ flex: 'none', width: 16, height: 16, display: 'flex' }}>{m.id === value ? <Icon name="check" color="var(--label)" /> : null}</span>
                       <span className="grow" style={{ fontWeight: m.id === value ? 600 : 400 }}>{m.name}</span>
-                      <span className="small muted" style={{ flex: 'none' }}>{off ? 'Not available' : m.mock ? 'Simulation' : m.local ? 'Local' : 'Cloud'}</span>
+                      <span className="small muted" style={{ flex: 'none' }}>{off ? 'Not available' : m.mock ? 'Simulation' : (m.role ? m.role + ' · ' : '') + (m.local ? 'Local' : 'Cloud')}</span>
                     </label>
                     );
                   })}
@@ -82,21 +132,11 @@ export default function ModelPicker({ team, models, value, effort, open, onToggl
         ) : null}
       </div>
       <div className="pick-extra">
-        {model && !model.local && fixedEffort ? <span className="small muted">{({ low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high' })[model.effort] || 'Default'} effort</span> : null}
-        {model && !model.local && !fixedEffort ? (
-          <>
-            <label htmlFor={team + '-effort'} className="sr-only">{t.name + ' reasoning effort'}</label>
-            <Select id={team + '-effort'} value={effort} onChange={(e) => onEffort(e.target.value)}>
-              <option value="low">Low effort</option>
-              <option value="medium">Medium effort</option>
-              <option value="high">High effort</option>
-              <option value="xhigh">Extra high effort</option>
-            </Select>
-          </>
-        ) : null}
-        {model && model.local ? <span className="small muted">{model.sampling || 'Fixed sampling settings'}</span> : null}
-        {!model ? <span className="small muted">Pick a model first</span> : null}
+        {!model ? <span className="small muted">Pick a model first</span>
+          : editable ? <span className="small muted">{settingsText(model, pickFromSettings(model, settings))}</span>
+            : <span className="small muted" title="Set in the backend's config/models.yaml">{settingsText(model)}</span>}
       </div>
+      {model && editable ? <SettingsEditor team={team} model={model} value={settings} onChange={onSettings} /> : null}
     </div>
   );
 }

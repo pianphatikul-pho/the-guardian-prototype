@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store/store.jsx';
-import { getRun, getExp, getModel, runTitle, sortedRuns, runFindings, maxAttempts, pickOf, FINDING_STATUS } from '../store/selectors.js';
+import { getRun, getExp, getModel, runTitle, sortedRuns, runFindings, maxAttempts, pickOf, runTokens, FINDING_STATUS } from '../store/selectors.js';
 import { Bar, Box, Button, DataLabel, Empty, FilterTabs, Flash, Label, PageHead, Select, Switch } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { TEAM } from '../theme.js';
@@ -10,7 +10,8 @@ import { fmtNum, fmtCost, fmtDur, fmtWhen, limitMs } from '../format.js';
 // Token usage: the token meter's ledger, in three views.
 //   Totals   grouped totals (GET /api/tokens), like `tokenmeter.py report --by …`
 //   Calls    single model calls with the provider's raw usage (GET /api/tokens/calls)
-//   Budgets  every budget of one run, per vulnerability (GET /api/runs/:id/budgets), like `tokenmeter.py budgets`
+//   Budgets  every budget of one run: token budgets for the whole run, time / fixes / cost per vulnerability
+//            (GET /api/runs/:id/budgets), like `tokenmeter.py budgets`
 // Demo mode builds the same three views from the simulated ledger in the store.
 const GROUPINGS = [
   ['model', 'Model', 'All runs of each model added together. Per-run and per-repair figures use completed runs only.'],
@@ -89,24 +90,28 @@ function demoBudgets(s, run) {
   const total = Number(exp.limits.totalTokens) > 0 ? Number(exp.limits.totalTokens) : null;
   const left = (l, u) => (l == null ? null : Math.max(0, l - u));
   const ledger = (s.usage || []).filter((u) => u.runId === run.id);
-  const vulnerabilities = runFindings(s, run.id).map((f) => {
-    const used = (t) => f.usage[t] || 0;
-    const mine = ledger.filter((u) => u.findingId === f.id);
-    const spent = used('red') + used('blue') + used('validation');
-    return {
-      finding_id: f.id, requirement_id: f.kind, title: f.kind + ' at ' + (f.endpoint || ''), status: f.status, stop_reason: f.stopReason || null,
+  const used = runTokens(s, run);
+  return {
+    run_id: run.id, final_evaluation_allowance_seconds: (Number(exp.limits.evalMin) || 10) * 60,
+    repair_loops: { limit: maxAttempts(exp), current: run.loop || 0 },
+    // Token budgets: for the whole run (Chapter 3, 3.3.6 and 3.4.3)
+    run: {
       teams: TEAM_KEYS.map((t) => ({
-        team: t, model: pickOf(run, exp, t).id, limit: lim(t), used: used(t), remaining: left(lim(t), used(t)),
-        enforced: lim(t) ? 'checked while the step runs' : 'recorded only',
-        refused_calls: 0, over_budget_calls: mine.filter((u) => u.agent === t && u.flags === 'over_budget').length,
+        team: t, model: pickOf(run, exp, t).id, limit: lim(t), used: used[t], remaining: left(lim(t), used[t]),
+        enforced: lim(t) ? 'checked while each step runs' : 'recorded only',
+        refused_calls: 0, over_budget_calls: ledger.filter((u) => u.agent === t && u.flags === 'over_budget').length,
       })),
-      total: { limit: total, used: spent, remaining: left(total, spent) },
+      total: { limit: total, used: used.total, remaining: left(total, used.total) },
+    },
+    // Repair time, fixes and cost: per vulnerability
+    vulnerabilities: runFindings(s, run.id).map((f) => ({
+      finding_id: f.id, requirement_id: f.kind, title: f.kind + ' at ' + (f.endpoint || ''), status: f.status, stop_reason: f.stopReason || null,
+      tokens: { red: f.usage.red || 0, blue: f.usage.blue || 0, validation: f.usage.validation || 0 },
       time: { limit_seconds: limitMs(exp.limits) / 1000 || null, used_seconds: f.timeMs / 1000 },
       attempts: { limit: maxAttempts(exp), used: f.attempts },
-      cost: { limit_usd: null, used_usd: mine.reduce((a, u) => a + u.cost_usd, 0) },
-    };
-  });
-  return { run_id: run.id, final_evaluation_allowance_seconds: (Number(exp.limits.evalMin) || 10) * 60, vulnerabilities };
+      cost: { limit_usd: null, used_usd: ledger.filter((u) => u.findingId === f.id).reduce((a, u) => a + u.cost_usd, 0) },
+    })),
+  };
 }
 
 export default function TokenUsage() {
@@ -417,12 +422,31 @@ export default function TokenUsage() {
           <Box>
             <div className="box-hd">{runPicker}</div>
             <p className="hint" style={{ padding: '10px 16px 0' }}>
-              Every limit applies per vulnerability, per run. {budgets && budgets.final_evaluation_allowance_seconds ? 'The final evaluation has its own ' + fmtDur(budgets.final_evaluation_allowance_seconds * 1000) + ' and is not counted here.' : ''}
+              Token budgets are for the whole run: every vulnerability and every repair loop draws from them. Repair time, fixes and cost are per vulnerability.
+              {budgets && budgets.final_evaluation_allowance_seconds ? ' The final evaluation has its own ' + fmtDur(budgets.final_evaluation_allowance_seconds * 1000) + ' and is not counted here.' : ''}
             </p>
-            {!run ? <Empty>No runs yet.</Empty> : !budgets ? <Empty>Reading budgets…</Empty> : !budgets.vulnerabilities.length ? <Empty>No vulnerabilities confirmed in this run yet.</Empty> : (
+            {!run ? <Empty>No runs yet.</Empty> : !budgets ? <Empty>Reading budgets…</Empty> : (
               <div className="budget-list">
-                {budgets.vulnerabilities.map((v) => {
+                {budgets.run ? (
+                  <section className="budget-item">
+                    <div className="row-flex" style={{ justifyContent: 'space-between' }}>
+                      <h3 className="h3">Token budgets for this run</h3>
+                      {budgets.repair_loops ? <Label>{(budgets.repair_loops.current ? 'Loop ' + budgets.repair_loops.current + ' of ' : 'Loops: ') + budgets.repair_loops.limit}</Label> : null}
+                    </div>
+                    <div className="budget-grid">
+                      {budgets.run.teams.map((t) => (
+                        <BudgetMeter key={t.team} label={<TeamName team={t.team} />}
+                          sub={nameOf((run.teamModels && run.teamModels[t.team]) || t.model) + ' · ' + (t.team === 'blue' && remote ? 'repair and refinement · ' : '') + t.enforced}
+                          used={t.used} limit={t.limit} color={(TEAM[t.team] || {}).dot}
+                          note={[t.refused_calls ? t.refused_calls + ' refused' : '', t.over_budget_calls ? t.over_budget_calls + ' over budget' : ''].filter(Boolean).join(' · ')} />
+                      ))}
+                      <BudgetMeter label="All teams" sub="Total experiment budget" used={budgets.run.total.used} limit={budgets.run.total.limit} color="var(--accent)" />
+                    </div>
+                  </section>
+                ) : null}
+                {!budgets.vulnerabilities.length ? <Empty>No vulnerabilities confirmed in this run yet.</Empty> : budgets.vulnerabilities.map((v) => {
                   const st = FINDING_STATUS[remote ? BACKEND_STATUS[v.status] || v.status : v.status] || [v.status.replace(/_/g, ' '), 'default'];
+                  const tok = v.tokens || {};
                   return (
                     <section key={v.finding_id} className="budget-item">
                       <div className="row-flex" style={{ justifyContent: 'space-between' }}>
@@ -433,15 +457,11 @@ export default function TokenUsage() {
                         </span>
                       </div>
                       <div className="budget-grid">
-                        {v.teams.map((t) => (
-                          <BudgetMeter key={t.team} label={<TeamName team={t.team} />} sub={nameOf((run.teamModels && run.teamModels[t.team]) || t.model) + ' · ' + t.enforced} used={t.used} limit={t.limit} color={(TEAM[t.team] || {}).dot}
-                            note={[t.refused_calls ? t.refused_calls + ' refused' : '', t.over_budget_calls ? t.over_budget_calls + ' over budget' : ''].filter(Boolean).join(' · ')} />
-                        ))}
-                        <BudgetMeter label="All teams" sub="Total experiment budget" used={v.total.used} limit={v.total.limit} color="var(--accent)" />
-                        <BudgetMeter label="Time" sub="Repair time" used={v.time.used_seconds} limit={v.time.limit_seconds} color="var(--indigo, var(--accent))" fmt={(x) => fmtDur(x * 1000)} />
-                        <BudgetMeter label="Fix attempts" used={v.attempts.used} limit={v.attempts.limit} color="var(--gray)" fmt={(x) => String(x)} />
+                        <BudgetMeter label="Time" sub="Repair time" used={v.time.used_seconds} limit={v.time.limit_seconds} color="var(--accent)" fmt={(x) => fmtDur(x * 1000)} />
+                        <BudgetMeter label="Fixes (one per loop)" used={v.attempts.used} limit={v.attempts.limit} color="var(--gray)" fmt={(x) => String(x)} />
                         <BudgetMeter label="Cost" used={v.cost.used_usd || 0} limit={v.cost.limit_usd} color="var(--gray)" fmt={fmtCost} />
                       </div>
+                      <p className="small muted p0">{'Tokens spent on it: ' + TEAM_KEYS.map((t) => TEAM[t].name.replace(' team', '').toLowerCase() + ' ' + fmtNum(tok[t] || 0)).join(' · ') + ' (counted in the run budgets above)'}</p>
                     </section>
                   );
                 })}

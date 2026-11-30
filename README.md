@@ -39,15 +39,19 @@ unmodified, non-AI baseline), and a **Use the simulated target** switch. Pick th
 target to try a full run without calling any real model. Real models are called only if you choose them.
 
 ## Try the whole flow
-1. **Runs → New experiment.** Pick the target, method and number of runs; choose a model for each team;
-   set time, token and attempt limits; on Review press **Run checks**, then **Create run**.
+1. **Runs → New experiment.** Pick the target, method and number of runs; choose a model for each team and, if
+   you need to, change its settings (reasoning effort, or temperature / top-p / top-k); each starts at its Chapter 3
+   value and **Reset** puts it back. Set time, token and loop limits; on Review press
+   **Run checks**, then **Create run**.
+   **Repair loops** count for the whole run: in each loop the blue team fixes every vulnerability that is still
+   open and the validation team re-tests every fix; failed fixes go into the next loop with their feedback.
 2. **Run overview** opens on run 1 and updates live. **Pause run** stops the clock; **Resume run** continues it.
    Use the *Simulation* box in the sidebar to speed the clock up (1 second = 1, 5 or 20 minutes).
 3. A passing fix opens a pull request. **Review pull request** shows the diff and the test evidence:
    **Approve and merge** marks the finding fixed; **Request changes** asks for a comment, saves it as a new
    Feedback loop guidance version, and the next fix attempt uses it.
 4. Set a low token limit (for example 15,000 for the blue team), or a low **All teams together** total, to see a run
-   stop with its unresolved findings listed.
+   stop with its unresolved findings listed. Token limits are for the whole run; repair time is per vulnerability.
 5. Some simulated runs hit a cloud model's usage limit during their first fix (Chapter 3). With **Ask before
    switching** on, the run shows **Needs approval**: **Switch to …** moves the team to its smaller model, **Try the
    same model** retries, **Stop run** ends the run. Switches are listed on the run and in Run settings. Against the
@@ -55,8 +59,8 @@ target to try a full run without calling any real model. Real models are called 
 6. **Activity** shows every event, with *Open pull request*, *Test results*, *View diff* and *Evidence* screens.
 7. **Token usage** shows what the token meter recorded, in three views: **Totals** (grouped by model, method, run,
    round, step, team, provider, reported model, usage source or stop reason, filtered by team and flag, with tokens
-   per verified repair), **Calls** (single calls with what the provider reported) and **Budgets** (every limit of a
-   run, per vulnerability). CSV export. Run overview has a live **Token meter** per team and for the total budget.
+   per verified repair), **Calls** (single calls with what the provider reported) and **Budgets** (the run's token
+   budgets, then repair time, fixes and cost per vulnerability). CSV export. Run overview has a live **Token meter** per team and for the total budget.
 8. **Run overview → Results** shows the Chapter 3 measures: repair success against the 70% target (checked after
    3 runs, mean ± SD), functional success, attack success before → after, unnecessary blocking per policy, new
    weaknesses, and final-evaluation, review and approval time kept apart from repair time.

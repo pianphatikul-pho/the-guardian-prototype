@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/store.jsx';
+import { settingsText } from '../store/selectors.js';
 import { Box, Button, Code, DataLabel, Dialog, Field, FilterTabs, Flash, Label, PageHead, Select, Switch } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
 const SECTIONS = [['runner', 'server', 'Runner'], ['models', 'cpu', 'Models'], ['connections', 'plug', 'Connections'], ['applications', 'app', 'Applications'], ['git', 'branch', 'Git and review'], ['demo', 'reset', 'Demo data']];
-const VIA = { 'Codex CLI': 'OpenAI', 'Claude Code': 'Anthropic', Ollama: 'Qwen' };
+const VIA = { 'Codex CLI': 'OpenAI', 'Claude Code': 'Anthropic', Ollama: 'Qwen', 'OpenAI-compatible API': 'Z.ai' };
 const slug = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
 
 function SecHead({ title, children }) {
@@ -20,7 +21,12 @@ function ModelDialog({ onClose, onSave, existing }) {
   const save = () => {
     setTried(true);
     if (!valid) return;
-    onSave({ id: slug(f.name) + '-' + Date.now().toString(36), name: f.name.trim(), provider: f.provider.trim(), via: f.via, local: f.local, sampling: f.local ? f.sampling : undefined, price: f.local ? 0 : Number(f.price) || 0 });
+    // Chapter 3: Codex and Claude Code models run at Extra High effort; API models keep their default settings.
+    const agentic = f.via === 'Codex CLI' || f.via === 'Claude Code';
+    onSave({
+      id: slug(f.name) + '-' + Date.now().toString(36), name: f.name.trim(), provider: f.provider.trim(), via: f.via, local: f.local,
+      effort: !f.local && agentic ? 'xhigh' : undefined, sampling: f.local ? f.sampling : agentic ? undefined : 'Default settings', price: f.local ? 0 : Number(f.price) || 0,
+    });
   };
   return (
     <Dialog title="Add model" onClose={onClose} footer={<><Button variant="white" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Add model</Button></>}>
@@ -29,7 +35,7 @@ function ModelDialog({ onClose, onSave, existing }) {
       </Field>
       <Field label="Runs through" htmlFor="m-via">
         <Select id="m-via" value={f.via} onChange={(e) => { const via = e.target.value; setF(Object.assign({}, f, { via, provider: VIA[via] || f.provider, local: via === 'Ollama' })); }}>
-          <option>Codex CLI</option><option>Claude Code</option><option>Ollama</option>
+          <option>Codex CLI</option><option>Claude Code</option><option>Ollama</option><option>OpenAI-compatible API</option>
         </Select>
       </Field>
       <Field label="Provider" htmlFor="m-provider">
@@ -37,7 +43,7 @@ function ModelDialog({ onClose, onSave, existing }) {
       </Field>
       <label className="choice" style={{ padding: 0 }}>
         <input type="checkbox" checked={f.local} onChange={() => setF(Object.assign({}, f, { local: !f.local }))} />
-        <span className="col"><span className="strong">Runs locally</span><span className="small muted">Local models use fixed sampling settings instead of an effort setting.</span></span>
+        <span className="col"><span className="strong">Runs locally</span><span className="small muted">Local models use fixed sampling settings. Codex and Claude Code models run at Extra High effort (Chapter 3).</span></span>
       </label>
       {f.local ? (
         <Field label="Sampling settings" htmlFor="m-sampling"><input id="m-sampling" className="input" value={f.sampling} onChange={set('sampling')} /></Field>
@@ -246,7 +252,7 @@ export default function Settings() {
                       <Label>{m.mock ? 'Simulation' : m.local ? 'Local' : 'Cloud'}</Label>
                       {remote ? <Label tone={m.available ? 'success' : 'danger'}>{m.available ? 'Available' : 'Not available'}</Label> : null}
                     </div>
-                    <span className="small muted">{m.provider + ' · ' + m.via}{m.sampling ? ' · ' + m.sampling : ''}{remote && m.availability ? ' · ' + m.availability : ''}</span>
+                    <span className="small muted">{m.provider + ' · ' + m.via}{' · ' + settingsText(m)}{remote && m.availability ? ' · ' + m.availability : ''}</span>
                     {m.downgradeTo ? <span className="small muted">{'At its usage limit: switches to ' + nameOf(m.downgradeTo)}</span> : null}
                     {checks[m.id] ? (
                       <span className="small" style={{ color: checks[m.id].busy || checks[m.id].simulated ? 'var(--label-2)' : checks[m.id].ok ? 'var(--green-text)' : 'var(--red-text)' }}>

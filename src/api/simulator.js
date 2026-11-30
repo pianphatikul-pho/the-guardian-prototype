@@ -1,8 +1,10 @@
 // The simulated runner. Pure state transitions on a cloned store state: no network, no real models,
 // no attacks (CLAUDE.md "Safety"). A real runner API would replace this module (see src/api/index.js).
 //
-// A run moves through: Preflight → Find and confirm (one step per finding) → for each finding:
-// Fix attempt n → Validate attempt n → … → pull request (Human review) → Final evaluation.
+// A run moves through: Preflight → Find and confirm (one step per finding) → repair loops → Final evaluation.
+// Repair loops count for the whole run (Chapter 3, iterative repair): in loop n the blue team writes a fix for
+// every vulnerability that is still open and the validation team re-tests each one. A passing fix opens a pull
+// request (Human review); a failing one waits for loop n + 1 with its test feedback. Single-pass is one loop.
 // Randomness is seeded per run and keyed per decision, so the same settings always replay the same way,
 // however fast the clock ticks.
 import { VULNS, VULN_ORDER, SKILL, EFFORT_BONUS, EFFORT_TOKENS, PREFLIGHT_OK, HELD_OUT_TOTAL } from './catalog.js';
@@ -36,7 +38,9 @@ export const lc = (k) => (/^[A-Z]{2,}/.test(k) ? k : k.charAt(0).toLowerCase() +
 const nid = (s, p) => p + '-' + (++s.seq);
 export const expOf = (s, run) => s.experiments.find((e) => e.id === run.expId);
 const modelOf = (s, id) => s.models.find((m) => m.id === id);
+// The number of repair loops for the run (exp.limits.attempts). Each vulnerability gets at most one fix per loop.
 export const maxAttempts = (exp) => (exp.method === 'single' ? 1 : Math.max(1, Math.floor(Number(exp.limits.attempts) || 1)));
+export const maxLoops = maxAttempts;
 export const latestGuidance = (s, runId) => s.guidance.filter((g) => g.runId === runId).sort((a, b) => b.n - a.n)[0] || null;
 const runFindings = (s, run) => s.findings.filter((f) => f.runId === run.id).sort((a, b) => a.idx - b.idx);
 // The run's clock: simulated working time plus any time spent waiting for a person (review, pause).
@@ -106,7 +110,7 @@ export function createExperiment(s, cfg, ids, now) {
   startRun(s, runs[0], now, {
     title: 'Run created',
     detail: 'Settings saved: three team models, ' + cfg.limits.time + '-' + (cfg.limits.unit === 'hours' ? 'hour' : 'minute') + ' repair limit, ' +
-      fmtNum(total) + ' tokens and ' + maxAttempts(exp) + (maxAttempts(exp) === 1 ? ' fix attempt' : ' fix attempts') + ' per vulnerability.',
+      fmtNum(total) + ' tokens for the run and ' + (exp.method === 'single' ? 'a single repair pass.' : maxLoops(exp) + (maxLoops(exp) === 1 ? ' repair loop' : ' repair loops') + ' for the run.'),
   });
   return exp;
 }
@@ -175,8 +179,13 @@ function startStep(s, run, exp) {
     return;
   }
   if (run.phase === 'repair') {
-    const f = runFindings(s, run).find((x) => x.status === 'queued' || x.status === 'repairing');
+    const open = runFindings(s, run).filter((x) => x.status === 'queued' || x.status === 'repairing');
+    if (!run.loop && open.length) startLoop(s, run, exp, 1, open);
+    // the next open vulnerability that has not had its fix in this loop
+    const f = open.find((x) => x.attempts < (run.loop || 1));
     if (f) return startFix(s, run, exp, f);
+    if (open.length && (run.loop || 1) < maxLoops(exp)) { startLoop(s, run, exp, (run.loop || 1) + 1, open); return startStep(s, run, exp); }
+    if (open.length) loopsUsedUp(s, run, exp, open);
     if (s.prs.some((p) => p.runId === run.id && p.status === 'open')) {
       run.status = 'review'; run.phase = 'review';
       addEvent(s, run, { title: 'Waiting for human review', short: 'Waiting for review', detail: 'Every finding has been worked on. The run continues once the open pull requests are reviewed.' });
@@ -188,6 +197,32 @@ function startStep(s, run, exp) {
   if (run.phase === 'final') {
     run.step = { kind: 'final', team: 'system', dur: Math.max(1, Number(exp.limits.evalMin) || 10) * MIN, el: 0, tokens: 0, used: 0 };
   }
+}
+
+// Loop n starts: every open vulnerability gets one fix and one re-test in it.
+function startLoop(s, run, exp, n, open) {
+  run.loop = n;
+  if (exp.method === 'single') {
+    addEvent(s, run, { title: 'Repair started', short: 'Single repair pass', detail: 'Single-pass repair: one fix for each of the ' + open.length + ' confirmed vulnerabilities, with no revision.' });
+    return;
+  }
+  const names = open.map((x) => lc(x.kind)).join(', ');
+  addEvent(s, run, {
+    title: 'Loop ' + n + ' of ' + maxLoops(exp) + ' started', short: 'Loop ' + n + ' of ' + maxLoops(exp),
+    detail: n === 1
+      ? 'The blue team writes a fix for each of the ' + open.length + ' confirmed vulnerabilities; the validation team re-tests every fix.'
+      : open.length + (open.length === 1 ? ' vulnerability is' : ' vulnerabilities are') + ' still open (' + names + '). Each new fix uses its test feedback from loop ' + (n - 1) + '.',
+  });
+}
+// No loops left: what is still open is reported unresolved.
+function loopsUsedUp(s, run, exp, open) {
+  open.forEach((x) => { x.status = 'unresolved'; });
+  const n = maxLoops(exp);
+  addEvent(s, run, {
+    title: exp.method === 'single' ? 'Single pass finished' : 'Repair loops used up', short: open.length + ' unresolved',
+    detail: (exp.method === 'single' ? 'The single repair pass is done. ' : 'All ' + n + (n === 1 ? ' loop is' : ' loops are') + ' used. ')
+      + 'Still open: ' + open.map((x) => lc(x.kind)).join(', ') + '. Evidence saved for the report.',
+  });
 }
 
 function startFix(s, run, exp, f) {
@@ -212,7 +247,7 @@ function startFix(s, run, exp, f) {
   const p = {
     id: nid(s, 'p'), runId: run.id, findingId: f.id, attempt, file: v.file, diff,
     added: diff.filter((l) => l[0] === '+').length, removed: diff.filter((l) => l[0] === '-').length,
-    summary: v.fixSummary, feedback, boost, guidanceN: g ? g.n : 1, stage: 'fixing',
+    summary: v.fixSummary, feedback, boost, guidanceN: g ? g.n : 1, stage: 'fixing', loop: run.loop || 1,
     fixMs: 0, fixTokens: 0, valMs: 0, valTokens: 0, checks: null, failNote: '',
   };
   s.patches.push(p);
@@ -244,14 +279,26 @@ function progress(s, run, exp, use) {
   if (!f) return;
   f.timeMs += use;
   f.usage[st.team] = (f.usage[st.team] || 0) + delta;
+  // Token budgets are for the whole run (Chapter 3, 3.3.6 and 3.4.3): each team's budget and the total
+  // accumulate across every vulnerability. Repair time stays per vulnerability.
+  const used = runTokens(s, run);
   const tokLim = Number(exp.limits.tokens[st.team]) || Infinity;
-  if (f.usage[st.team] >= tokLim) { f.usage[st.team] = tokLim; stopRun(s, run, exp, { kind: 'tokens', team: st.team, f }); return; }
-  const totalLim = Number(exp.limits.totalTokens) || Infinity; // total experiment budget (Chapter 3, 3.6)
-  const spent = (f.usage.red || 0) + (f.usage.blue || 0) + (f.usage.validation || 0);
-  if (spent >= totalLim) { f.usage[st.team] -= spent - totalLim; stopRun(s, run, exp, { kind: 'total', f }); return; }
+  if (used[st.team] >= tokLim) { f.usage[st.team] -= used[st.team] - tokLim; stopRun(s, run, exp, { kind: 'tokens', team: st.team, f }); return; }
+  const totalLim = Number(exp.limits.totalTokens) || Infinity;
+  if (used.total >= totalLim) { f.usage[st.team] -= used.total - totalLim; stopRun(s, run, exp, { kind: 'total', f }); return; }
   const tLim = limitMs(exp.limits);
   if (tLim > 0 && f.timeMs >= tLim) { f.timeMs = tLim; stopRun(s, run, exp, { kind: 'time', f }); return; }
   if (st.capAt && st.el >= st.dur * st.capAt) usageLimit(s, run, exp, f);
+}
+
+// Tokens each team (and all together) has used so far in the run.
+export function runTokens(s, run) {
+  const out = { red: 0, blue: 0, validation: 0, total: 0 };
+  s.findings.forEach((x) => {
+    if (x.runId !== run.id) return;
+    ['red', 'blue', 'validation'].forEach((t) => { out[t] += x.usage[t] || 0; out.total += x.usage[t] || 0; });
+  });
+  return out;
 }
 
 // The team's model reported its usage limit part-way through a step. The interrupted call is recorded
@@ -378,12 +425,7 @@ function completeStep(s, run, exp) {
       action: { kind: 'tests', id: p.id },
     });
     if (pass) { openPr(s, run, f, p); f.status = 'awaiting'; return; }
-    if (f.attempts >= maxAttempts(exp)) {
-      f.status = 'unresolved';
-      addEvent(s, run, { findingId: f.id, title: 'Repair budget used up', short: lc(f.kind) + ' unresolved', detail: f.kind + ' stays unresolved after ' + f.attempts + (f.attempts === 1 ? ' attempt' : ' attempts') + '. Evidence saved for the report.' });
-    } else {
-      f.status = 'repairing';
-    }
+    f.status = 'repairing'; // tried again in the next loop, if there is one
     return;
   }
 
@@ -425,9 +467,9 @@ function stopRun(s, run, exp, why) {
   run.step = null;
   run.unresolved = open.map((x) => x.id);
   const reason = why.kind === 'tokens'
-    ? TEAM_NAME[why.team] + ' used all ' + fmtNum(exp.limits.tokens[why.team]) + ' tokens allowed for ' + lc(f.kind) + '.'
+    ? TEAM_NAME[why.team] + ' used all ' + fmtNum(exp.limits.tokens[why.team]) + ' tokens allowed for this run (while working on ' + lc(f.kind) + ').'
     : why.kind === 'total'
-      ? 'All teams together used the ' + fmtNum(exp.limits.totalTokens) + '-token total budget for ' + lc(f.kind) + '.'
+      ? 'All teams together used the ' + fmtNum(exp.limits.totalTokens) + '-token total budget for this run (while working on ' + lc(f.kind) + ').'
       : 'Repair time for ' + lc(f.kind) + ' reached the ' + limitText(exp.limits.time, exp.limits.unit) + ' limit.';
   addEvent(s, run, {
     findingId: f.id, title: 'Run stopped: ' + note.toLowerCase(), short: note,
@@ -506,11 +548,11 @@ export function reviewPr(s, prId, decision, comment, now) {
     addEvent(s, run, { at, team: 'you', findingId: f.id, title: 'Requested changes on pull request #' + pr.number, short: 'Changes requested', detail: text + ' Saved as repair guidance version ' + n + '.', action: { kind: 'pr', id: pr.id } });
     f.reviewComment = text; f.reviewUsed = false; f.reviews = (f.reviews || 0) + 1;
     const ended = run.status === 'completed' || run.status === 'stopped' || run.status === 'failed';
-    if (ended || f.attempts >= maxAttempts(exp)) {
+    if (ended) {
       f.status = 'unresolved';
-      addEvent(s, run, { at, findingId: f.id, title: 'Repair budget used up', short: lc(f.kind) + ' unresolved', detail: ended ? 'The run has already ended, so ' + lc(f.kind) + ' is reported unresolved.' : 'All ' + f.attempts + ' fix attempts are used, so ' + lc(f.kind) + ' is reported unresolved.' });
+      addEvent(s, run, { at, findingId: f.id, title: 'Repair budget used up', short: lc(f.kind) + ' unresolved', detail: 'The run has already ended, so ' + lc(f.kind) + ' is reported unresolved.' });
     } else {
-      f.status = 'repairing';
+      f.status = 'repairing'; // fixed again in this loop if it has not had its fix yet, else in the next loop; none left = unresolved
     }
   }
   if (run.status === 'review') { run.status = 'active'; run.phase = 'repair'; }

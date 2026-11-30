@@ -1,5 +1,6 @@
 // Theme values as CSS variables (defined in styles.css for light and dark mode).
-// Apple system colours: red team = systemRed, blue team = systemBlue, validation team = systemGreen.
+// Apple system colours: red team = systemRed, blue team = systemBlue, validation team = systemPurple.
+// "You" (the researcher) is systemTeal, so it never looks like a team.
 export const C = {
   label: 'var(--label)',
   muted: 'var(--label-2)',
@@ -10,7 +11,7 @@ export const C = {
   danger: 'var(--red-text)',
   red: 'var(--red)',
   blue: 'var(--blue)',
-  validation: 'var(--green)',
+  validation: 'var(--purple)',
   system: 'var(--gray)',
 };
 
@@ -19,7 +20,7 @@ export const TEAM = {
   blue: { key: 'blue', name: 'Blue team', dot: C.blue, role: 'Writes fixes' },
   validation: { key: 'validation', name: 'Validation team', dot: C.validation, role: 'Re-tests fixes' },
   system: { key: 'system', name: 'System', dot: C.system, role: '' },
-  you: { key: 'you', name: 'You', dot: 'var(--purple)', role: '' },
+  you: { key: 'you', name: 'You', dot: 'var(--teal)', role: '' },
 };
 export const TEAMS = ['red', 'blue', 'validation'];
 
