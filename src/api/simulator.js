@@ -47,8 +47,10 @@ function catchUp(run, now) {
   if (gap > 0 && !['completed', 'stopped', 'failed'].includes(run.status)) run.waitMs = (run.waitMs || 0) + gap;
   return Math.max(now, clock(run));
 }
-function tokenFactor(s, exp, team) {
-  const pick = exp.models[team];
+// The model a team uses in this run: the experiment's pick, unless the run switched it after a usage limit.
+export const pickOf = (run, exp, team) => (run && run.teamModels && run.teamModels[team] ? { id: run.teamModels[team], effort: exp.models[team].effort } : exp.models[team]);
+function tokenFactor(s, exp, team, run) {
+  const pick = pickOf(run, exp, team);
   const m = modelOf(s, pick.id);
   return m && m.local ? 1 : (EFFORT_TOKENS[pick.effort] ?? 1);
 }
@@ -66,13 +68,16 @@ function recordUsage(s, run, exp, st, flags) {
   if (!PURPOSE[st.kind]) return;
   const f = s.findings.find((x) => x.id === st.findingId);
   const p = st.patchId ? s.patches.find((x) => x.id === st.patchId) : null;
-  const m = modelOf(s, exp.models[st.team].id) || { id: exp.models[st.team].id, price: 0 };
+  const pick = pickOf(run, exp, st.team);
+  const m = modelOf(s, pick.id) || { id: pick.id, price: 0 };
+  const switched = (run.downgrades || []).filter((d) => d.team === st.team).pop();
   const input = Math.round(st.used * 0.72);
   if (!s.usage) s.usage = [];
   s.usage.push({
     id: nid(s, 'u'), runId: run.id, findingId: f ? f.id : null, requirement: f ? f.kind : null, round: p ? p.attempt : 0,
     agent: st.team, purpose: PURPOSE[st.kind], model: m.id, input_tokens: input, output_tokens: st.used - input, total_tokens: st.used,
     budgeted: st.kind === 'fix', cost_usd: (st.used * (m.price || 0)) / 1e6, seconds: st.el / 1000, flags: flags || '', at: clock(run), simulated: true,
+    downgradedFrom: switched ? switched.from : null,
   });
 }
 
@@ -114,7 +119,7 @@ export function startRun(s, run, now, firstEvent) {
 
 function startNextQueued(s, exp, after) {
   const runs = s.runs.filter((r) => r.expId === exp.id);
-  if (runs.some((r) => r.status === 'active' || r.status === 'paused' || r.status === 'review')) return;
+  if (runs.some((r) => r.status === 'active' || r.status === 'paused' || r.status === 'review' || r.status === 'approval')) return;
   const next = runs.filter((r) => r.status === 'queued').sort((a, b) => a.index - b.index)[0];
   if (next) startRun(s, next, Math.max(after || 0, Date.now()));
 }
@@ -165,7 +170,7 @@ function startStep(s, run, exp) {
     run.step = {
       kind: 'find', team: 'red', findingId: f.id, el: 0, used: 0,
       dur: Math.round(between(run.seed, 'fd' + f.idx, 8, 16) * MIN),
-      tokens: round100(between(run.seed, 'ft' + f.idx, 5000, 9000) * tokenFactor(s, exp, 'red')),
+      tokens: round100(between(run.seed, 'ft' + f.idx, 5000, 9000) * tokenFactor(s, exp, 'red', run)),
     };
     return;
   }
@@ -215,8 +220,15 @@ function startFix(s, run, exp, f) {
   run.step = {
     kind: 'fix', team: 'blue', findingId: f.id, patchId: p.id, eventId: ev.id, el: 0, used: 0,
     dur: Math.round(between(run.seed, 'xd' + f.idx + '.' + attempt, 12, 25) * MIN),
-    tokens: round100(between(run.seed, 'xt' + f.idx + '.' + attempt, 8000, 14000) * tokenFactor(s, exp, 'blue')),
+    tokens: round100(between(run.seed, 'xt' + f.idx + '.' + attempt, 8000, 14000) * tokenFactor(s, exp, 'blue', run)),
   };
+  // Chapter 3: a cloud model can hit its usage limit. Some simulated runs do, once, during their first fix.
+  const blue = modelOf(s, pickOf(run, exp, 'blue').id);
+  const smaller = blue && blue.downgradeTo && modelOf(s, blue.downgradeTo);
+  if (!run.capPlanned && smaller && smaller.enabled && rand(run.seed, 'cap') < 0.35) {
+    run.capPlanned = true;
+    run.step.capAt = between(run.seed, 'capat', 0.3, 0.8);
+  }
 }
 
 function progress(s, run, exp, use) {
@@ -234,8 +246,59 @@ function progress(s, run, exp, use) {
   f.usage[st.team] = (f.usage[st.team] || 0) + delta;
   const tokLim = Number(exp.limits.tokens[st.team]) || Infinity;
   if (f.usage[st.team] >= tokLim) { f.usage[st.team] = tokLim; stopRun(s, run, exp, { kind: 'tokens', team: st.team, f }); return; }
+  const totalLim = Number(exp.limits.totalTokens) || Infinity; // total experiment budget (Chapter 3, 3.6)
+  const spent = (f.usage.red || 0) + (f.usage.blue || 0) + (f.usage.validation || 0);
+  if (spent >= totalLim) { f.usage[st.team] -= spent - totalLim; stopRun(s, run, exp, { kind: 'total', f }); return; }
   const tLim = limitMs(exp.limits);
-  if (tLim > 0 && f.timeMs >= tLim) { f.timeMs = tLim; stopRun(s, run, exp, { kind: 'time', f }); }
+  if (tLim > 0 && f.timeMs >= tLim) { f.timeMs = tLim; stopRun(s, run, exp, { kind: 'time', f }); return; }
+  if (st.capAt && st.el >= st.dur * st.capAt) usageLimit(s, run, exp, f);
+}
+
+// The team's model reported its usage limit part-way through a step. The interrupted call is recorded
+// (flagged usage_limit) and the step starts again: with the smaller model, or the same one if you say so.
+function usageLimit(s, run, exp, f) {
+  const st = run.step;
+  const from = modelOf(s, pickOf(run, exp, st.team).id);
+  const to = modelOf(s, from.downgradeTo);
+  st.capAt = null;
+  recordUsage(s, run, exp, st, 'usage_limit');
+  st.el = 0; st.used = 0;
+  addEvent(s, run, {
+    findingId: f.id, title: 'Usage limit reached', short: from.name + ' usage limit',
+    detail: from.name + ' reported that its usage limit was reached while the ' + TEAM_NAME[st.team].toLowerCase() + ' was working on ' + lc(f.kind) + '. The call was recorded and flagged.',
+  });
+  if (exp.ask) {
+    run.status = 'approval';
+    run.pendingDowngrade = { team: st.team, from: from.id, to: to.id, reason: 'Usage limit reached', requestedAt: clock(run) };
+    addEvent(s, run, { findingId: f.id, title: 'Needs your approval', short: 'Approve model switch', detail: 'Switch the ' + TEAM_NAME[st.team].toLowerCase() + ' from ' + from.name + ' to ' + to.name + '? The run waits for your answer.' });
+  } else {
+    switchModel(s, run, st.team, from, to, false);
+  }
+}
+function switchModel(s, run, team, from, to, byUser) {
+  run.teamModels = Object.assign({}, run.teamModels, { [team]: to.id });
+  run.downgrades = (run.downgrades || []).concat({ team, from: from.id, to: to.id, at: clock(run), approved_by_user: byUser });
+  addEvent(s, run, {
+    team: byUser ? 'you' : 'system', title: 'Model switched', short: TEAM_NAME[team] + ' now uses ' + to.name,
+    detail: TEAM_NAME[team] + ' switched from ' + from.name + ' to ' + to.name + (byUser ? ' with your approval' : ' automatically') + '. The interrupted step starts again. The switch is saved in the run’s configuration record.',
+  });
+}
+// Your answer to a pending model switch. decision: approve | retry | stop
+export function decideDowngrade(s, runId, decision, now) {
+  const run = s.runs.find((r) => r.id === runId);
+  if (!run || run.status !== 'approval' || !run.pendingDowngrade) return;
+  const pd = run.pendingDowngrade;
+  const at = catchUp(run, now || Date.now());
+  run.approvalWaitMs = (run.approvalWaitMs || 0) + Math.max(0, at - pd.requestedAt);
+  run.pendingDowngrade = null;
+  const from = modelOf(s, pd.from), to = modelOf(s, pd.to);
+  if (decision === 'stop') {
+    addEvent(s, run, { team: 'you', title: 'Switch declined', short: 'Switch declined', detail: 'You chose to stop instead of switching to ' + to.name + '.' });
+    return stopByUser(s, runId, at);
+  }
+  run.status = 'active';
+  if (decision === 'retry') addEvent(s, run, { team: 'you', title: 'Trying the same model again', short: 'Kept ' + from.name, detail: 'Kept ' + from.name + ' for the ' + TEAM_NAME[pd.team].toLowerCase() + '. The interrupted step starts again.' });
+  else switchModel(s, run, pd.team, from, to, true);
 }
 
 function completeStep(s, run, exp) {
@@ -284,14 +347,14 @@ function completeStep(s, run, exp) {
     run.step = {
       kind: 'validate', team: 'validation', findingId: f.id, patchId: p.id, el: 0, used: 0,
       dur: Math.round(between(run.seed, 'vd' + f.idx + '.' + p.attempt, 7, 12) * MIN),
-      tokens: round100(between(run.seed, 'vt' + f.idx + '.' + p.attempt, 4000, 7000) * tokenFactor(s, exp, 'validation')),
+      tokens: round100(between(run.seed, 'vt' + f.idx + '.' + p.attempt, 4000, 7000) * tokenFactor(s, exp, 'validation', run)),
     };
     return;
   }
 
   if (st.kind === 'validate') {
     const v = VULNS[f.key];
-    const pick = exp.models.blue;
+    const pick = pickOf(run, exp, 'blue');
     const blue = modelOf(s, pick.id);
     const chance = clamp((SKILL[pick.id] ?? 0.5) + (blue && blue.local ? 0 : (EFFORT_BONUS[pick.effort] || 0)) + 0.12 * (p.attempt - 1) + (p.boost || 0), 0.05, 0.95);
     const key = f.idx + '.' + p.attempt;
@@ -352,7 +415,7 @@ function openPr(s, run, f, p) {
 
 function stopRun(s, run, exp, why) {
   const f = why.f;
-  const note = why.kind === 'tokens' ? 'Token limit reached' : 'Time limit reached';
+  const note = why.kind === 'tokens' ? 'Token limit reached' : why.kind === 'total' ? 'Total token budget reached' : 'Time limit reached';
   s.patches.filter((p) => p.runId === run.id && (p.stage === 'fixing' || p.stage === 'validating')).forEach((p) => { p.stage = 'stopped'; });
   const open = runFindings(s, run).filter((x) => x.status !== 'awaiting' && x.status !== 'fixed');
   open.forEach((x) => { x.status = 'unresolved'; });
@@ -363,7 +426,9 @@ function stopRun(s, run, exp, why) {
   run.unresolved = open.map((x) => x.id);
   const reason = why.kind === 'tokens'
     ? TEAM_NAME[why.team] + ' used all ' + fmtNum(exp.limits.tokens[why.team]) + ' tokens allowed for ' + lc(f.kind) + '.'
-    : 'Repair time for ' + lc(f.kind) + ' reached the ' + limitText(exp.limits.time, exp.limits.unit) + ' limit.';
+    : why.kind === 'total'
+      ? 'All teams together used the ' + fmtNum(exp.limits.totalTokens) + '-token total budget for ' + lc(f.kind) + '.'
+      : 'Repair time for ' + lc(f.kind) + ' reached the ' + limitText(exp.limits.time, exp.limits.unit) + ' limit.';
   addEvent(s, run, {
     findingId: f.id, title: 'Run stopped: ' + note.toLowerCase(), short: note,
     detail: reason + (open.length ? ' Unresolved: ' + open.map((x) => lc(x.kind)).join(', ') + '.' : '') + ' Evidence saved.',
@@ -395,7 +460,8 @@ export function resumeRun(s, runId, now) {
 // "Stop run": end now, keep everything recorded, report open findings as unresolved.
 export function stopByUser(s, runId, now) {
   const run = s.runs.find((r) => r.id === runId);
-  if (!run || !['active', 'paused', 'queued', 'review'].includes(run.status)) return;
+  if (!run || !['active', 'paused', 'queued', 'review', 'approval'].includes(run.status)) return;
+  run.pendingDowngrade = null;
   const exp = expOf(s, run);
   if (run.status === 'queued') { run.status = 'stopped'; run.statusNote = 'Stopped by you'; run.phase = 'done'; run.finishedAt = now; return; }
   catchUp(run, now || Date.now());
@@ -455,6 +521,7 @@ export function simulateToEnd(s, runIds) {
   for (let i = 0; i < 2000; i++) {
     const runs = s.runs.filter((r) => runIds.includes(r.id));
     if (runs.every((r) => r.status === 'completed' || r.status === 'stopped' || r.status === 'failed')) return;
+    runs.filter((r) => r.status === 'approval').forEach((r) => decideDowngrade(s, r.id, 'approve', clock(r)));
     runs.filter((r) => r.status === 'review').forEach((r) => {
       s.prs.filter((p) => p.runId === r.id && p.status === 'open').forEach((p) => reviewPr(s, p.id, 'approve', '', clock(r)));
     });

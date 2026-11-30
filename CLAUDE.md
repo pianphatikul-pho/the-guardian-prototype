@@ -39,7 +39,17 @@ It follows Apple's design language (macOS look, light and dark) and is responsiv
   bump `VERSION` when its shape changes), `selectors.js` (labels, metrics, job lists).
 - `src/api/`: `index.js` is the API the pages call (demo or backend); `guardian.js` is the HTTP client and the
   translation from backend records to the dashboard's shape; `simulator.js` is the seeded demo simulation, including
-  a token ledger; `catalog.js` holds the sample vulnerabilities and diffs.
+  a token ledger and the usage-limit model switch (`pickOf(run, exp, team)` is the model a team uses now);
+  `catalog.js` holds the sample vulnerabilities and diffs.
+
+## Chapter 3 rules shown in the dashboard
+- Repair time 5 hours per vulnerability; final evaluation 10 minutes, kept apart from repair time, as are review
+  and approval waits. Repair-rate target 70%, checked over 3 runs (`REPAIR_TARGET`, `MIN_REPETITIONS` in selectors).
+- Budgets: each team's own token budget per vulnerability, plus an optional total for all teams.
+- A cloud model at its usage limit switches to its `downgradeTo` model (Opus → Sonnet → Haiku, GPT-6 Sol → Luna).
+  With *Ask before switching* the run status is `approval` until the researcher answers.
+- Unnecessary blocking is counted per policy (affected / unaffected / unresolved, provisional while a run is open).
+- Each run keeps a configuration record (computer, software versions, every model setting, model switches).
 
 ## Design rules (keep these)
 - Apple Human Interface Guidelines, macOS look: a glass sidebar and a glass content panel on a soft gradient

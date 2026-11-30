@@ -1,6 +1,6 @@
 // Derived values read by the pages: labels, counts, per-run job lists and results metrics.
 import { VULNS, EFFORT_LABEL } from '../api/catalog.js';
-import { maxAttempts, lc } from '../api/simulator.js';
+import { maxAttempts, lc, pickOf } from '../api/simulator.js';
 import { TEAMS, TEAM } from '../theme.js';
 import { fmtWhen } from '../format.js';
 
@@ -15,7 +15,10 @@ export const runEvents = (s, runId) => s.events.filter((e) => e.runId === runId)
 export const runGuidance = (s, runId) => s.guidance.filter((g) => g.runId === runId).sort((a, b) => b.n - a.n);
 const idNum = (id) => Number(String(id).replace(/\D/g, '')) || 0;
 export const isFinished = (r) => r.status === 'completed' || r.status === 'stopped' || r.status === 'failed';
-export { maxAttempts, lc };
+export { maxAttempts, lc, pickOf };
+// Chapter 3: the repair-rate target, checked over at least three repetitions.
+export const REPAIR_TARGET = 0.7;
+export const MIN_REPETITIONS = 3;
 
 export const runTitle = (s, run) => 'Run ' + run.index + ' of ' + (getExp(s, run) || { nRuns: '?' }).nRuns;
 export const runFullName = (s, run) => (getExp(s, run) || {}).name + ' · ' + runTitle(s, run);
@@ -26,6 +29,7 @@ export function runStatus(run) {
     case 'active': return { text: 'In progress', tone: 'attention', tab: 'active', icon: 'active', bg: '#9A6700' };
     case 'paused': return { text: 'Paused', tone: 'default', tab: 'active', icon: 'paused', bg: '#59636E' };
     case 'review': return { text: 'Awaiting review', tone: 'attention', tab: 'active', icon: 'active', bg: '#9A6700' };
+    case 'approval': return { text: 'Needs approval', tone: 'attention', tab: 'active', icon: 'paused', bg: '#9A6700' };
     case 'queued': return { text: 'Queued', tone: 'default', tab: 'active', icon: 'queued', bg: '#59636E' };
     case 'completed': return { text: 'Completed', tone: 'success', tab: 'completed', icon: 'done', bg: '#1A7F37' };
     case 'stopped': return { text: run.statusNote || 'Limit reached', tone: 'attention', tab: 'completed', icon: 'stopped', bg: '#9A6700' };
@@ -51,7 +55,7 @@ export const findingInfo = (f) => (f && (f.info || VULNS[f.key])) || { exploit: 
 // A team's token limit for one vulnerability, or null when nothing limits it.
 export const teamLimit = (exp, team) => { const n = Number(exp && exp.limits && exp.limits.tokens && exp.limits.tokens[team]); return n > 0 ? n : null; };
 
-// "GPT-6 Astra · Codex CLI · Extra high"
+// "GPT-6 Sol · Codex CLI · Extra high"
 export function modelLine(s, pick) {
   const m = getModel(s, pick.id);
   if (!m) return 'Unknown model';
@@ -96,21 +100,41 @@ export function runMetrics(s, run) {
   all.forEach((f) => TEAMS.forEach((t) => { tokens[t] += f.usage[t] || 0; }));
   const total = tokens.red + tokens.blue + tokens.validation;
   const cost = TEAMS.reduce((acc, t) => { const m = getModel(s, exp.models[t].id); return acc + (tokens[t] * ((m && m.price) || 0)) / 1e6; }, 0);
-  const sum = run.summary; // the backend's own measures (Chapter 3, section 5), when connected
+  const sum = run.summary; // the backend's own measures (Chapter 3, section 3.5), when connected
   if (sum) {
+    const b = sum.unnecessary_blocking_after || null;
     return {
       findings: fs.length, repaired: repaired, merged: sum.merged_repairs != null ? sum.merged_repairs : fs.filter((f) => f.status === 'fixed').length,
       unresolved: fs.filter((f) => f.status === 'unresolved').length,
       repairRate: sum.repair_rate, functionalRate: sum.functional_pass_rate_after, regressions: (sum.functional_regressions || []).length,
       validations: validated.length, timeMs: (sum.active_seconds || 0) * 1000, tokens: sum.total_tokens || total, tokensByTeam: tokens, cost: sum.cost_usd != null ? sum.cost_usd : cost,
+      attackBefore: sum.attack_success_before, attackAfter: sum.attack_success_after,
+      blocking: b ? { rate: b.rate, policies: b.policies, affected: b.affected || [], unaffected: b.unaffected || [], unresolved: b.unresolved || [], provisional: !!b.provisional, newly: sum.newly_blocked || [] } : null,
+      newWeaknesses: (sum.new_weaknesses || []).length, finalEvalMs: (sum.final_evaluation_seconds || 0) * 1000,
+      humanWaitMs: (sum.human_wait_seconds || 0) * 1000, approvalWaitMs: (sum.approval_wait_seconds || 0) * 1000,
+      tokensPerRepair: sum.tokens_per_repair, final: true,
     };
   }
+  // Demo: the same measures from the simulation. Every confirmed exploit worked before repair; after repair,
+  // the ones without a merged fix still work. Blocking is judged per policy on the fixes that passed validation.
+  const merged = fs.filter((f) => f.status === 'fixed').length;
+  const passed = validated.filter((p) => p.stage === 'passed');
+  const policies = {};
+  passed.forEach((p) => p.checks.functional.forEach((c) => { policies[c.name] = policies[c.name] || !c.passed; }));
+  const names = Object.keys(policies);
+  const affected = names.filter((n) => policies[n]);
+  const prs = s.prs.filter((p) => p.runId === run.id && p.closedAt);
+  const fin = run.final ? run.final.ms : run.step && run.step.kind === 'final' ? run.step.el : 0;
   return {
-    findings: fs.length, repaired, merged: fs.filter((f) => f.status === 'fixed').length,
+    findings: fs.length, repaired, merged,
     unresolved: fs.filter((f) => f.status === 'unresolved').length,
     repairRate: fs.length ? repaired / fs.length : null,
     functionalRate: fTotal ? fPassed / fTotal : null,
     regressions, validations: validated.length, timeMs: run.simMs || 0, tokens: total, tokensByTeam: tokens, cost,
+    attackBefore: fs.length ? 1 : null, attackAfter: fs.length ? (fs.length - merged) / fs.length : null,
+    blocking: names.length ? { rate: affected.length / names.length, policies: names.length, affected, unaffected: names.filter((n) => !policies[n]), unresolved: [], provisional: !isFinished(run), newly: affected } : null,
+    newWeaknesses: 0, finalEvalMs: fin, humanWaitMs: prs.reduce((a, p) => a + Math.max(0, p.closedAt - p.openedAt), 0),
+    approvalWaitMs: run.approvalWaitMs || 0, tokensPerRepair: repaired ? total / repaired : null, final: isFinished(run),
   };
 }
 
@@ -118,12 +142,20 @@ function average(list, key) {
   const vals = list.map((m) => m[key]).filter((x) => x != null && !isNaN(x));
   return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 }
+// Population standard deviation across runs (as the backend's /api/experiments/summary reports it).
+function spread(list, key) {
+  const vals = list.map((m) => m[key]).filter((x) => x != null && !isNaN(x));
+  if (vals.length < 2) return vals.length ? 0 : null;
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+}
 export function summarise(s, runs) {
   const ms = runs.map((r) => runMetrics(s, r));
   return {
     n: runs.length,
-    repairRate: average(ms, 'repairRate'), functionalRate: average(ms, 'functionalRate'), regressions: average(ms, 'regressions'),
-    timeMs: average(ms, 'timeMs'), tokens: average(ms, 'tokens'), cost: average(ms, 'cost'),
+    repairRate: average(ms, 'repairRate'), repairSd: spread(ms, 'repairRate'), functionalRate: average(ms, 'functionalRate'), regressions: average(ms, 'regressions'),
+    timeMs: average(ms, 'timeMs'), tokens: average(ms, 'tokens'), tokensSd: spread(ms, 'tokens'), cost: average(ms, 'cost'),
+    blockingRate: average(ms.map((m) => ({ b: m.blocking ? m.blocking.rate : null })), 'b'), attackAfter: average(ms, 'attackAfter'),
   };
 }
 export const expSummary = (s, exp) => summarise(s, s.runs.filter((r) => r.expId === exp.id && (r.status === 'completed' || r.status === 'stopped')));
@@ -186,17 +218,18 @@ export function jobsFor(s, run, f) {
   const v = findingInfo(f);
   const patches = s.patches.filter((p) => p.findingId === f.id).sort((a, b) => a.attempt - b.attempt);
   const prs = s.prs.filter((p) => p.findingId === f.id);
+  const byYou = /by you/i.test(run.statusNote || '');
   patches.forEach((p) => {
     const n = p.attempt;
     const stoppedInFix = p.stage === 'stopped' && !p.valMs;
     if (p.stage === 'fixing') push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'active', p.fixMs, p.feedback.map((t) => [t, '']).concat([['Editing ' + p.file, '']]));
-    else if (stoppedInFix) push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'failed', p.fixMs, [['Stopped: a limit was reached before the fix was ready', 'bad']]);
+    else if (stoppedInFix) push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'failed', p.fixMs, [[byYou ? 'Stopped by you before the fix was ready' : 'Stopped: a limit was reached before the fix was ready', 'bad']]);
     else push('fix' + n, 'Fix attempt ' + n, 'Blue team', 'done', p.fixMs, [[p.file + '  +' + p.added + ' −' + p.removed, ''], [v.fixLine || p.summary.replace(/\.$/, ''), '']].concat(p.feedback.map((t) => [t, ''])));
 
     if (p.stage === 'fixing') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Starts when fix attempt ' + n + ' is ready', '']]);
     else if (stoppedInFix) push('val' + n, 'Validate attempt ' + n, 'Validation team', 'pending', null, [['Not run', '']]);
     else if (p.stage === 'validating') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'active', p.valMs, [['Re-running the original exploit', ''], ['Trying ' + (v.variants || []).length + ' new exploit variants', ''], ['Running functional and held-out checks', '']]);
-    else if (p.stage === 'stopped') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'failed', p.valMs, [['Stopped: a limit was reached before validation finished', 'bad']]);
+    else if (p.stage === 'stopped') push('val' + n, 'Validate attempt ' + n, 'Validation team', 'failed', p.valMs, [[byYou ? 'Stopped by you before validation finished' : 'Stopped: a limit was reached before validation finished', 'bad']]);
     else push('val' + n, 'Validate attempt ' + n, 'Validation team', p.stage === 'passed' ? 'done' : 'failed', p.valMs, checkLines(p));
 
     prs.filter((pr) => pr.patchId === p.id).forEach((pr) => {
@@ -226,7 +259,7 @@ export function jobsFor(s, run, f) {
 // What each team is doing on the finding in focus.
 export function teamStates(s, run, f) {
   const st = run.step;
-  const working = () => (run.status === 'paused' ? ['Paused', 'default'] : ['Working', 'attention']);
+  const working = () => (run.status === 'paused' ? ['Paused', 'default'] : run.status === 'approval' ? ['Needs approval', 'attention'] : ['Working', 'attention']);
   const waiting = ['Waiting', 'default'], done = ['Done', 'success'];
   const out = {};
   if (!f) out.red = (run.phase === 'find' || (st && st.kind === 'find')) && !isFinished(run) ? working() : run.preflight ? done : waiting;

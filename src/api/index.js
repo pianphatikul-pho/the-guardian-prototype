@@ -38,6 +38,7 @@ export function createApi(dispatch, ctx) {
         target: cfg.appId, requirement_set: cfg.requirementSet, arm: cfg.arm, repetitions: cfg.nRuns, simulate: !!cfg.simulate,
         team_models: { red: cfg.models.red.id, blue: cfg.models.blue.id, validation: cfg.models.validation.id },
         limits: {
+          ...(Number(cfg.limits.totalTokens) > 0 ? { total_token_budget: Math.round(Number(cfg.limits.totalTokens)) } : {}),
           wall_seconds_per_vulnerability: Number(cfg.limits.time) * (cfg.limits.unit === 'hours' ? 3600 : 60),
           final_evaluation_seconds: Number(cfg.limits.evalMin) * 60,
           max_attempts_per_vulnerability: Math.max(1, Math.round(Number(cfg.limits.attempts) || 1)),
@@ -62,7 +63,16 @@ export function createApi(dispatch, ctx) {
       ? call((b) => client.savePrompt(b, id(runId), agent || 'blue', text, note || ''))
       : dispatch({ type: 'guidance/save', runId, text, note, now: Date.now(), restoredFrom })),
 
-    tokens: (by, runId, includeSimulated) => client.tokens(base(), by, runId ? id(runId) : null, includeSimulated),
+    tokens: (by, runId, includeSimulated, filters) => client.tokens(base(), by, runId ? id(runId) : null, includeSimulated, filters),
+    calls: (runId, includeSimulated, filters, limit, offset) => client.calls(base(), runId ? id(runId) : null, includeSimulated, filters, limit, offset),
+    budgets: (runId) => client.budgets(base(), id(runId)),
+    // One small REAL call through the backend's meter (guardian meter-check). Costs a few tokens.
+    checkModel: (key) => client.checkModel(base(), key),
+    summary: (includeSimulated) => client.summary(base(), includeSimulated),
+    // When a model hit its usage limit and the run asks first. decision: approve | retry | stop
+    decideDowngrade: (runId, decision) => (remote()
+      ? call((b) => client.downgrade(b, id(runId), decision))
+      : dispatch({ type: 'runner/downgrade', runId, decision, now: Date.now() })),
     health: (b) => client.health(b === undefined ? base() : b),
     meta: (b) => client.meta(b === undefined ? base() : b),
     requirements: (setId) => client.requirements(base(), setId),

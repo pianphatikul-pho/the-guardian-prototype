@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/store.jsx';
 import {
   getRun, getExp, getModel, runFindings, runEvents, runStatus, runTitle, runWhen, modelLine, jobsFor, teamStates,
-  FINDING_STATUS, maxAttempts, runMetrics, expSummary, methodComparison, isFinished, lc, teamLimit,
+  FINDING_STATUS, maxAttempts, runMetrics, expSummary, methodComparison, isFinished, lc, teamLimit, pickOf, REPAIR_TARGET, MIN_REPETITIONS,
 } from '../store/selectors.js';
 import { Box, Button, Counter, Dialog, Dot, Empty, Flash, KV, Label, Layout, PageHead, Select, Side, SideSection, Bar, SourceLabel } from '../components/ui.jsx';
 import Icon, { StatusIcon } from '../components/Icon.jsx';
@@ -10,7 +10,8 @@ import { TEAMS, TEAM } from '../theme.js';
 import { fmtNum, fmtDur, fmtShort, fmtClock, fmtPct, fmtCost, limitText, plural } from '../format.js';
 
 const LINE = { ok: 'var(--green-text)', bad: 'var(--red-text)', '': 'var(--label)' };
-const STATUS_ICON = { completed: 'check', failed: 'x', stopped: 'alert', paused: 'pause', queued: 'clock' };
+const STATUS_ICON = { completed: 'check', failed: 'x', stopped: 'alert', paused: 'pause', queued: 'clock', approval: 'alert' };
+const modelName = (state, id) => { const m = getModel(state, id); return m ? m.name : id; };
 
 // Live token meter: what each team has spent in this run, against its budget per vulnerability.
 function TokenMeter({ state, run, exp, findings }) {
@@ -20,7 +21,7 @@ function TokenMeter({ state, run, exp, findings }) {
   const teams = TEAMS.map((t) => {
     const fromFindings = findings.reduce((a, f) => a + ((f.usage && f.usage[t]) || 0), 0);
     const b = remote && run.usageByTeam ? run.usageByTeam[t] : null;
-    const model = getModel(state, exp.models[t].id);
+    const model = getModel(state, pickOf(run, exp, t).id);
     const tokens = b ? b.total_tokens : fromFindings;
     return {
       t, tokens, calls: b ? b.calls : ledger.filter((u) => u.agent === t).length + (run.step && run.step.team === t ? 1 : 0),
@@ -30,6 +31,8 @@ function TokenMeter({ state, run, exp, findings }) {
   });
   const total = teams.reduce((a, x) => a + x.tokens, 0);
   const cost = teams.reduce((a, x) => a + x.cost, 0);
+  const totalLimit = Number(exp.limits.totalTokens) > 0 ? Number(exp.limits.totalTokens) : null;
+  const totalPeak = findings.reduce((a, f) => Math.max(a, TEAMS.reduce((b, t) => b + ((f.usage && f.usage[t]) || 0), 0)), 0);
   const u = run.usageTotal;
   const flagged = remote && u ? u.flagged_calls || 0 : ledger.filter((x) => x.flags).length;
   const failed = remote && u ? u.failed_calls || 0 : 0;
@@ -50,6 +53,13 @@ function TokenMeter({ state, run, exp, findings }) {
             <span className="meter-row">{x.limit ? 'Busiest vulnerability: ' + Math.round((x.peak / x.limit) * 100) + '% of ' + fmtNum(x.limit) : 'No limit set'}<span>{fmtCost(x.cost)}</span></span>
           </div>
         ))}
+        {totalLimit ? (
+          <div className="meter-team">
+            <div className="meter-row"><b>All teams</b><b>{fmtNum(totalPeak)}</b></div>
+            <Bar pct={(totalPeak / totalLimit) * 100} color="var(--accent)" label={'Highest use on one vulnerability: ' + Math.round((totalPeak / totalLimit) * 100) + '% of the total budget'} />
+            <span className="meter-row">{'Total budget: ' + Math.round((totalPeak / totalLimit) * 100) + '% of ' + fmtNum(totalLimit)}<span /></span>
+          </div>
+        ) : null}
       </div>
       <p className="hint" style={{ marginTop: 12 }}>
         {flagged || failed ? plural(flagged, 'flagged call') + (failed ? ', ' + plural(failed, 'failed call') : '') + '. ' : ''}
@@ -109,6 +119,33 @@ export default function RunOverview({ runId }) {
 
   const banners = [];
   if (error) banners.push(<Flash key="err" tone="danger" iconColor="var(--red-text)">{error}</Flash>);
+  const pd = run.status === 'approval' ? run.pendingDowngrade : null;
+  if (pd) {
+    const team = (TEAM[pd.team] || { name: pd.team }).name.toLowerCase();
+    banners.push(
+      <Flash key="approve" action={
+        <span className="row-flex" style={{ gap: 6 }}>
+          <Button size="sm" variant="primary" disabled={!!busy} onClick={() => act('approve', () => api.decideDowngrade(run.id, 'approve'))}>{'Switch to ' + modelName(state, pd.to)}</Button>
+          <Button size="sm" disabled={!!busy} onClick={() => act('retry', () => api.decideDowngrade(run.id, 'retry'))}>Try the same model</Button>
+          <Button size="sm" className="btn-danger" disabled={!!busy} onClick={() => setConfirmStop(true)}>Stop run</Button>
+        </span>
+      }>
+        <span className="strong">{modelName(state, pd.from) + ' reached its usage limit.'}</span>
+        {' Switch the ' + team + ' to ' + modelName(state, pd.to) + '? The run waits for your answer, and the time it waits is not counted as repair time.'}
+      </Flash>,
+    );
+  }
+  const downgrades = run.downgrades || [];
+  if (downgrades.length && !pd) {
+    banners.push(
+      <Flash key="switched" tone="info" icon="sync" iconColor="var(--accent)">
+        {downgrades.map((d, i) => (
+          <React.Fragment key={i}>{i ? ' ' : ''}<span className="strong">{(TEAM[d.team] || { name: d.team }).name + ':'}</span>{' ' + modelName(state, d.from) + ' → ' + modelName(state, d.to) + (d.approved_by_user ? ' (approved by you).' : ' (switched automatically).')}</React.Fragment>
+        ))}
+        {' Calls after the switch are marked in Token usage.'}
+      </Flash>,
+    );
+  }
   if (openPrs.length) {
     banners.push(
       <Flash key="pr" icon="pr" action={<Button size="sm" variant="primary" href={'#/pr/' + openPrs[0].id}>Review pull request</Button>}>
@@ -144,7 +181,8 @@ export default function RunOverview({ runId }) {
   }
 
   const teamRow = (t) => {
-    const pick = exp.models[t];
+    const pick = pickOf(run, exp, t);
+    const switched = pick !== exp.models[t];
     const used = f ? f.usage[t] || 0 : 0;
     const lim = teamLimit(exp, t);
     const p = lim ? Math.round((used / lim) * 100) : 0;
@@ -156,6 +194,7 @@ export default function RunOverview({ runId }) {
             <Dot color={TEAM[t].dot} />
             <span className="strong">{TEAM[t].name}</span>
             <Label tone={tone}>{text}</Label>
+            {switched ? <Label tone="accent" title={'Switched from ' + modelName(state, exp.models[t].id)}>Switched</Label> : null}
           </div>
           <span className="small muted" style={{ paddingLeft: 18 }}>{modelLine(state, pick)}</span>
         </div>
@@ -185,7 +224,7 @@ export default function RunOverview({ runId }) {
             <div className="job" key={j.key}>
               <button type="button" className="job-btn" aria-expanded={expanded} onClick={() => setOpenKey(expanded ? null : j.key)}>
                 <span className="job-chev" style={{ transform: expanded ? 'rotate(90deg)' : 'none' }}><Icon name="chevron" /></span>
-                <StatusIcon kind={j.status === 'active' && run.status === 'paused' ? 'paused' : j.status} />
+                <StatusIcon kind={j.status === 'active' && (run.status === 'paused' || run.status === 'approval') ? 'paused' : j.status} />
                 <span className="job-name" style={{ fontWeight: j.status === 'active' ? 600 : 400 }}>{j.name}</span>
                 <span className="job-owner">{j.owner}</span>
                 <span className="job-time">{j.ms != null && (j.ms > 0 || j.status !== 'pending') ? fmtDur(j.ms) : '–'}</span>
@@ -232,7 +271,7 @@ export default function RunOverview({ runId }) {
       <Box title="Results" titleExtra={run.remote ? <Label tone="success">Backend measures</Label> : <Label tone="accent">Simulated</Label>} right={finished ? 'Final' : 'So far'}>
         <div className="metrics">
           {[
-            ['Repair success', fmtPct(m.repairRate), m.findings ? m.repaired + ' of ' + m.findings + ' findings' : 'No findings yet'],
+            ['Repair success', fmtPct(m.repairRate), (m.findings ? m.repaired + ' of ' + m.findings + ' findings' : 'No findings yet') + ' · target ' + fmtPct(REPAIR_TARGET)],
             ['Functional success', fmtPct(m.functionalRate), m.validations ? 'across ' + plural(m.validations, 'validation') : run.remote ? 'after merging' : 'No validations yet'],
             ['Regressions', String(m.regressions), 'fixes that broke a feature'],
             ['Time', fmtShort(m.timeMs), run.remote ? 'active repair time' : 'simulated run time'],
@@ -240,26 +279,43 @@ export default function RunOverview({ runId }) {
             ['Cost', fmtCost(m.cost), run.remote ? 'from model pricing' : 'at sample prices'],
           ].map(([l, v, sub]) => <div className="metric" key={l}><span className="metric-l">{l}</span><span className="metric-v">{v}</span><span className="metric-l">{sub}</span></div>)}
         </div>
+        <div className="metrics-hd">Security and usability (Chapter 3 measures)</div>
+        <div className="metrics">
+          {[
+            ['Attack success', m.attackBefore == null ? '–' : fmtPct(m.attackBefore) + ' → ' + fmtPct(m.attackAfter), 'before → after repair'],
+            ['Unnecessary blocking', m.blocking ? fmtPct(m.blocking.rate) : '–', m.blocking
+              ? m.blocking.affected.length + ' of ' + m.blocking.policies + ' policies affected' + (m.blocking.unresolved.length ? ', ' + m.blocking.unresolved.length + ' unresolved' : '') + (m.blocking.provisional ? ' · provisional' : '')
+              : 'per policy, after repair'],
+            ['New weaknesses', m.newWeaknesses == null ? '–' : String(m.newWeaknesses), run.remote ? 'security checks that newly fail' : 'not simulated: always 0'],
+            ['Final evaluation', fmtShort(m.finalEvalMs), 'separate from repair time'],
+            ['Waiting for review', fmtShort(m.humanWaitMs), 'not counted as repair time'],
+            ['Waiting for approval', fmtShort(m.approvalWaitMs), 'model switches, not counted'],
+          ].map(([l, v, sub]) => <div className="metric" key={l}><span className="metric-l">{l}</span><span className="metric-v">{v}</span><span className="metric-l">{sub}</span></div>)}
+        </div>
+        {m.blocking && m.blocking.newly.length ? <div className="row small"><span className="strong">Newly blocked: </span>{m.blocking.newly.join(', ')}</div> : null}
         <div className="row small muted">
           {exp.name + ' · '}
-          {es.n ? plural(es.n, 'finished run') + ': repair success ' + fmtPct(es.repairRate) + ', functional success ' + fmtPct(es.functionalRate) + ', ' + fmtShort(es.timeMs) + ' and ' + fmtNum(es.tokens) + ' tokens on average.' : 'no finished runs yet.'}
+          {es.n ? plural(es.n, 'finished run') + ': repair success ' + fmtPct(es.repairRate) + ' ± ' + fmtPct(es.repairSd) + ', functional success ' + fmtPct(es.functionalRate) + ', ' + fmtShort(es.timeMs) + ' and ' + fmtNum(es.tokens) + ' tokens on average.' : 'no finished runs yet.'}
+          {es.n ? (es.n < MIN_REPETITIONS ? ' The ' + fmtPct(REPAIR_TARGET) + ' target is checked after ' + MIN_REPETITIONS + ' runs.' : es.repairRate >= REPAIR_TARGET ? ' Meets the ' + fmtPct(REPAIR_TARGET) + ' target.' : ' Below the ' + fmtPct(REPAIR_TARGET) + ' target.') : ''}
         </div>
       </Box>
 
       <Box title="Single-pass vs iterative" titleExtra={run.remote ? null : <Label tone="accent">Simulated</Label>} right="Average per finished run">
         <div className="table-wrap">
           <table className="table stacked">
-            <thead><tr><th scope="col">Method</th><th scope="col" className="num">Runs</th><th scope="col" className="num">Repair success</th><th scope="col" className="num">Functional success</th><th scope="col" className="num">Regressions</th><th scope="col" className="num">Time</th><th scope="col" className="num">Tokens</th><th scope="col" className="num">Cost</th></tr></thead>
+            <thead><tr><th scope="col">Method</th><th scope="col" className="num">Runs</th><th scope="col" className="num">Repair success</th><th scope="col">70% target</th><th scope="col" className="num">Functional success</th><th scope="col" className="num">Blocking</th><th scope="col" className="num">Regressions</th><th scope="col" className="num">Time</th><th scope="col" className="num">Tokens</th><th scope="col" className="num">Cost</th></tr></thead>
             <tbody>
               {cmp.map((c) => (
                 <tr key={c.method} className={exp.method === c.method ? 'focused' : ''}>
                   <td className="lead strong">{c.label}</td>
                   <td data-label="Runs" className="num">{c.n + (c.running ? ' (+' + c.running + ' running)' : '')}</td>
-                  <td data-label="Repair success" className="num">{fmtPct(c.repairRate)}</td>
+                  <td data-label="Repair success" className="num">{fmtPct(c.repairRate) + (c.n > 1 ? ' ± ' + fmtPct(c.repairSd) : '')}</td>
+                  <td data-label="70% target">{c.n < MIN_REPETITIONS ? <span className="muted small">{'Needs ' + MIN_REPETITIONS + ' runs'}</span> : c.repairRate >= REPAIR_TARGET ? <Label tone="success">Met</Label> : <Label tone="attention">Not met</Label>}</td>
                   <td data-label="Functional success" className="num">{fmtPct(c.functionalRate)}</td>
+                  <td data-label="Blocking" className="num">{fmtPct(c.blockingRate)}</td>
                   <td data-label="Regressions" className="num">{c.regressions == null ? '–' : c.regressions.toFixed(1)}</td>
                   <td data-label="Time" className="num">{c.timeMs == null ? '–' : fmtShort(c.timeMs)}</td>
-                  <td data-label="Tokens" className="num">{c.tokens == null ? '–' : fmtNum(c.tokens)}</td>
+                  <td data-label="Tokens" className="num">{c.tokens == null ? '–' : fmtNum(c.tokens) + (c.n > 1 ? ' ± ' + fmtNum(c.tokensSd) : '')}</td>
                   <td data-label="Cost" className="num">{fmtCost(c.cost)}</td>
                 </tr>
               ))}
@@ -298,6 +354,7 @@ export default function RunOverview({ runId }) {
         <KV rows={[
           ['Repair time', exp.limits.time + (exp.limits.unit === 'hours' ? ' h' : ' min')],
           ['Tokens', tokTotal ? fmtNum(tokTotal) : 'Per team'],
+          ['Total budget', Number(exp.limits.totalTokens) > 0 ? fmtNum(exp.limits.totalTokens) : 'None'],
           ['Fix attempts', String(maxAttempts(exp))],
         ]} />
       </SideSection>
@@ -346,7 +403,7 @@ export default function RunOverview({ runId }) {
       {confirmStop ? (
         <Dialog title="Stop this run?" onClose={() => setConfirmStop(false)} footer={<>
           <Button onClick={() => setConfirmStop(false)}>Keep running</Button>
-          <Button className="btn-danger-solid" onClick={() => { setConfirmStop(false); act('stop', () => api.stopRun(run.id)); }}>Stop run</Button>
+          <Button className="btn-danger-solid" onClick={() => { setConfirmStop(false); act('stop', () => (run.status === 'approval' ? api.decideDowngrade(run.id, 'stop') : api.stopRun(run.id))); }}>Stop run</Button>
         </>}>
           <p className="p0">The run stops {run.remote ? 'at its next budget check' : 'now'}. Everything recorded so far is kept, and findings without an approved fix are reported as unresolved. This cannot be undone.</p>
         </Dialog>

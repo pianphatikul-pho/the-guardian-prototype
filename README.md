@@ -21,8 +21,9 @@ The npm scripts call Vite through `node node_modules/vite/bin/vite.js`, so they 
 path contains a colon (for example `UX:UI`), which breaks npm's usual `node_modules/.bin` lookup on macOS.
 
 ## Connect to the Guardian backend
-1. Start the backend in the `guardian` project (it needs the dashboard API additions from this work: per-team
-   models, run limits, pause and resume, saving instructions):
+1. Start the backend in the `guardian` project (it needs the dashboard API additions: per-team models, run limits,
+   pause and resume, saving instructions, and the Chapter 3 additions: total budget, model-switch approval, ledger
+   calls and budgets, meter check, blocking per policy):
    ```
    venv/bin/guardian serve
    ```
@@ -45,13 +46,24 @@ target to try a full run without calling any real model. Real models are called 
 3. A passing fix opens a pull request. **Review pull request** shows the diff and the test evidence:
    **Approve and merge** marks the finding fixed; **Request changes** asks for a comment, saves it as a new
    Feedback loop guidance version, and the next fix attempt uses it.
-4. Set a low token limit (for example 15,000 for the blue team) to see a run stop with its unresolved findings listed.
-5. **Activity** shows every event, with *Open pull request*, *Test results*, *View diff* and *Evidence* screens.
-6. **Token usage** shows what the token meter recorded, grouped by model, method, run, round or step, with CSV export.
-   Run overview has a live **Token meter** per team.
-7. **Settings**: switch models off (they leave the model menus), add a model, test connections (simulated),
+4. Set a low token limit (for example 15,000 for the blue team), or a low **All teams together** total, to see a run
+   stop with its unresolved findings listed.
+5. Some simulated runs hit a cloud model's usage limit during their first fix (Chapter 3). With **Ask before
+   switching** on, the run shows **Needs approval**: **Switch to …** moves the team to its smaller model, **Try the
+   same model** retries, **Stop run** ends the run. Switches are listed on the run and in Run settings. Against the
+   backend, give a team the `mock-capped` model to see the same thing.
+6. **Activity** shows every event, with *Open pull request*, *Test results*, *View diff* and *Evidence* screens.
+7. **Token usage** shows what the token meter recorded, in three views: **Totals** (grouped by model, method, run,
+   round, step, team, provider, reported model, usage source or stop reason, filtered by team and flag, with tokens
+   per verified repair), **Calls** (single calls with what the provider reported) and **Budgets** (every limit of a
+   run, per vulnerability). CSV export. Run overview has a live **Token meter** per team and for the total budget.
+8. **Run overview → Results** shows the Chapter 3 measures: repair success against the 70% target (checked after
+   3 runs, mean ± SD), functional success, attack success before → after, unnecessary blocking per policy, new
+   weaknesses, and final-evaluation, review and approval time kept apart from repair time.
+9. **Settings**: switch models off (they leave the model menus), add a model, test connections (simulated),
    add or edit applications (they feed *Target application*), change the branch prefix (used in new pull
-   request names), change the simulation speed, and **Reset demo data**.
+   request names), change the simulation speed, and **Reset demo data**. Connected, **Check meter** sends one small
+   real request to a model through the backend's token meter (it asks first; the mock models cost nothing).
 
 Everything is saved in the browser (`localStorage`), so refreshing keeps your work.
 
@@ -61,12 +73,12 @@ Everything is saved in the browser (`localStorage`), so refreshing keeps your wo
 | `#/runs` | Runs (start page) |
 | `#/new`, `#/new/models`, `#/new/limits`, `#/new/review` | New experiment, steps 1–4 |
 | `#/run/:id` (`#/run` = last opened) | Run overview, with results and the single-pass vs iterative comparison |
-| `#/run/:id/settings` | Run settings (read-only), with *Duplicate as new experiment* |
+| `#/run/:id/settings` | Run settings (read-only) and the configuration record, with *Duplicate as new experiment* |
 | `#/pr/:id` | Pull request review |
 | `#/patch/:id`, `#/patch/:id/tests` | One fix attempt: diff / test results |
 | `#/evidence/:findingId` | Attack evidence for a finding |
 | `#/activity` | Activity for the selected run |
-| `#/tokens` | Token usage (the token meter's ledger) |
+| `#/tokens` | Token usage (the token meter's ledger: totals, single calls, budgets) |
 | `#/feedback` | Feedback loop (repair guidance versions) |
 | `#/settings` | Settings |
 

@@ -18,7 +18,9 @@ function versionMeta(g) {
   return parts.join(' · ');
 }
 
-function Editor({ runId, versions, api, agent, remote, canSave }) {
+// Chapter 3: each instruction update is kept with the patch and validation result it came from.
+// links(g) -> { after: patch the version was written after, usedBy: patches written with it }
+function Editor({ runId, versions, api, agent, remote, canSave, links, patchLabel }) {
   const latest = versions[0];
   const [text, setText] = useState(latest ? latest.text : '');
   const [note, setNote] = useState('');
@@ -76,6 +78,16 @@ function Editor({ runId, versions, api, agent, remote, canSave }) {
                 {i === 0 ? <Label tone="success">Current</Label> : null}
               </div>
               <span className="small muted">{versionMeta(g)}</span>
+              {(() => {
+                const l = links(g);
+                if (!l.after && !l.usedBy.length) return null;
+                return (
+                  <span className="small version-links">
+                    {l.after ? <span>{'Written after '}<a href={'#/patch/' + l.after.id + '/tests'}>{patchLabel(l.after)}</a>{l.after.stage === 'failed' ? ' (failed validation)' : l.after.stage === 'passed' ? ' (passed validation)' : ''}</span> : null}
+                    {l.usedBy.length ? <span>{'Used by '}{l.usedBy.map((x, j) => <React.Fragment key={x.id}>{j ? ', ' : ''}<a href={'#/patch/' + x.id}>{patchLabel(x)}</a></React.Fragment>)}</span> : null}
+                  </span>
+                );
+              })()}
             </div>
             {i > 0 ? <Button size="sm" style={{ boxShadow: 'none' }} onClick={() => { setText(g.text); setNote('Restore version ' + g.n); setTab('write'); setRestoredFrom(g.n); }}>Restore</Button> : null}
           </div>
@@ -106,6 +118,14 @@ export default function FeedbackLoop() {
   });
   const options = sortedRuns(state).map((r) => [r.id, getExp(state, r).name + ' · ' + runTitle(state, r)]);
   const latest = versions[0];
+  const byId = (id) => patches.find((x) => x.id === id) || null;
+  const patchLabel = (x) => { const f = findings.find((y) => y.id === x.findingId); return (f ? f.short + ' ' : '') + 'attempt ' + x.attempt; };
+  // Backend runs: links come from the prompt version ids on each attempt. Demo: from the guidance number each fix used.
+  const links = (g) => {
+    if (g.usedBy) return { after: g.after ? byId(g.after) : null, usedBy: g.usedBy.map(byId).filter(Boolean) };
+    const pr = g.prNumber ? state.prs.find((x) => x.runId === run.id && x.number === g.prNumber) : null;
+    return { after: pr ? byId(pr.patchId) : null, usedBy: patches.filter((x) => (x.guidanceN || 1) === g.n && agent === 'blue') };
+  };
 
   return (
     <main className="main">
@@ -123,7 +143,7 @@ export default function FeedbackLoop() {
         }
       />
       <Layout
-        main={<Editor key={run.id + ':' + agent + ':' + (latest ? latest.id : 0)} runId={run.id} versions={versions} api={api} agent={agent} remote={remote} canSave={versions.length > 0} />}
+        main={<Editor key={run.id + ':' + agent + ':' + (latest ? latest.id : 0)} runId={run.id} versions={versions} api={api} agent={agent} remote={remote} canSave={versions.length > 0} links={links} patchLabel={patchLabel} />}
         aside={
           <Side>
             <SideSection title="Confirmed findings" right={<Counter>{findings.length}</Counter>}>

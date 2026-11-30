@@ -19,6 +19,7 @@ async function request(base, path, init) {
   return res.json();
 }
 const post = (base, path, body) => request(base, path, { method: 'POST', body: JSON.stringify(body || {}) });
+const query = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
 
 export const client = {
   health: (b) => request(b, '/health'),
@@ -33,7 +34,11 @@ export const client = {
   resume: (b, id) => post(b, '/runs/' + id + '/resume'),
   review: (b, attemptId, approved, feedback) => post(b, '/attempts/' + attemptId + '/review', { approved, feedback, reviewer: 'dashboard' }),
   savePrompt: (b, id, agent, content, note) => post(b, '/runs/' + id + '/prompts', { agent, content, note }),
-  tokens: (b, by, runId, includeSimulated) => request(b, '/tokens?by=' + by + '&include_simulated=' + !!includeSimulated + (runId ? '&run_id=' + runId : '')),
+  tokens: (b, by, runId, includeSimulated, filters) => request(b, '/tokens?' + query(Object.assign({ by, include_simulated: !!includeSimulated, run_id: runId }, filters))),
+  calls: (b, runId, includeSimulated, filters, limit, offset) => request(b, '/tokens/calls?' + query(Object.assign({ run_id: runId, include_simulated: !!includeSimulated, limit, offset }, filters))),
+  budgets: (b, id) => request(b, '/runs/' + id + '/budgets'),
+  checkModel: (b, key) => post(b, '/models/' + encodeURIComponent(key) + '/check'),
+  downgrade: (b, id, decision) => post(b, '/runs/' + id + '/downgrade', { decision }),
   summary: (b, includeSimulated) => request(b, '/experiments/summary?include_simulated=' + !!includeSimulated),
 };
 
@@ -61,14 +66,15 @@ export async function fetchSnapshot(base, previous) {
 
 /* ---------------- translation into the dashboard's shape ---------------- */
 
-const PROVIDER = { claude_code: ['Anthropic', 'Claude Code'], codex: ['OpenAI', 'Codex CLI'], ollama: ['Qwen', 'Ollama'], mock: ['Simulation', 'Mock'] };
+const PROVIDER = { claude_code: ['Anthropic', 'Claude Code'], codex: ['OpenAI', 'Codex CLI'], ollama: ['Local', 'Ollama'], mock: ['Simulation', 'Mock'], openai_compatible: ['Z.ai', 'OpenAI-compatible API'] };
+const MAKER = (m) => (m.provider !== 'ollama' ? null : /deepseek/i.test(m.model) ? 'DeepSeek' : /qwen/i.test(m.model) ? 'Qwen' : 'Local');
 const CATEGORY = { sql_injection: ['SQL injection', 'SQL injection'], broken_access_control: ['Broken access control', 'Access control'], path_traversal: ['Path traversal', 'Path traversal'], authentication: ['Authentication flaw', 'Authentication'] };
-const FINDING_STATUS = { confirmed: 'queued', repairing: 'repairing', awaiting_review: 'awaiting', fixed: 'fixed', unresolved: 'unresolved', not_confirmed: 'not_confirmed' };
-const RUN_STATUS = { queued: 'queued', running: 'active', paused: 'paused', awaiting_review: 'review', completed: 'completed', stopped: 'stopped', failed: 'failed' };
+export const FINDING_STATUS = { confirmed: 'queued', repairing: 'repairing', awaiting_review: 'awaiting', fixed: 'fixed', unresolved: 'unresolved', not_confirmed: 'not_confirmed' };
+const RUN_STATUS = { queued: 'queued', running: 'active', paused: 'paused', awaiting_approval: 'approval', awaiting_review: 'review', completed: 'completed', stopped: 'stopped', failed: 'failed' };
 const ARM_METHOD = { single_pass: 'single', loop: 'iterative', unmodified: 'unmodified', baseline: 'baseline' };
 const ARM_NAME = { single_pass: 'single-pass', loop: 'iterative repair', unmodified: 'unmodified', baseline: 'non-AI baseline' };
 const REASON = {
-  attempt_limit: 'Attempt limit reached', time_limit: 'Time limit reached', token_limit: 'Token limit reached',
+  attempt_limit: 'Attempt limit reached', time_limit: 'Time limit reached', token_limit: 'Token limit reached', total_token_limit: 'Total token budget reached',
   red_token_limit: 'Red team token limit reached', validation_token_limit: 'Validation token limit reached', cost_limit: 'Cost limit reached',
   stopped_by_user: 'Stopped', failed_final_evaluation: 'Failed the final evaluation', no_repair_arm: 'Measured only', merge_failed: 'Merge failed',
   no_baseline_registered: 'No baseline fix registered', baseline_applied_unvalidated: 'Baseline applied, not validated', not_confirmed: 'Not reproducible',
@@ -83,6 +89,7 @@ const EVENT = {
   pr_opened: ['system', 'Pull request opened'], pr_error: ['system', 'Pull request error'], unresolved: ['system', 'Left unresolved'],
   merged: ['you', 'Approved and merged'], merge_failed: ['system', 'Merge failed'], review_rejected: ['you', 'Changes requested'],
   run_paused: ['you', 'Run paused'], run_resumed: ['you', 'Run resumed'], prompt_saved: ['you', 'Instructions saved'], baseline_error: ['system', 'Baseline error'],
+  usage_limit: ['system', 'Usage limit reached'], downgrade_requested: ['system', 'Needs your approval'], downgraded: ['you', 'Model switched'], downgrade_declined: ['you', 'Switch declined'],
 };
 
 const ms = (seconds) => (seconds == null ? null : seconds * 1000);
@@ -132,7 +139,8 @@ export function adapt(snap, local) {
   const meta = snap.meta || { models: [], targets: [], limits: {}, arms: [] };
   const hidden = (local.settings && local.settings.hiddenModels) || {};
   const models = (meta.models || []).map((m) => {
-    const [provider, via] = PROVIDER[m.provider] || [m.provider, m.provider];
+    const [provider0, via] = PROVIDER[m.provider] || [m.provider, m.provider];
+    const provider = MAKER(m) || provider0;
     const price = m.pricing ? ((m.pricing.input || 0) * 0.7 + (m.pricing.output || 0) * 0.3) : 0;
     const opts = m.options || {};
     const sampling = m.provider === 'ollama'
@@ -140,7 +148,8 @@ export function adapt(snap, local) {
       : '';
     return {
       id: m.key, providerModel: m.model, name: cleanLabel(m.label) || m.key, provider, via, local: m.provider === 'ollama' || m.provider === 'mock', mock: m.provider === 'mock',
-      sampling, price, effort: m.effort, available: m.available, availability: m.availability, enabled: m.available && !hidden[m.key],
+      sampling: sampling || (m.provider === 'openai_compatible' ? 'Default settings' : ''), price, effort: m.effort, available: m.available, availability: m.availability, enabled: m.available && !hidden[m.key],
+      downgradeTo: m.downgrade_to || null, apiKeyEnv: m.api_key_env || null,
     };
   });
   const modelOf = (key) => models.find((m) => m.id === key);
@@ -188,7 +197,7 @@ export function adapt(snap, local) {
       id: expId, backendKey: expKey, name: app.short + ' · ' + (ARM_NAME[first.arm] || first.arm), appId: first.target, appName: app.name, commit: app.commit,
       requirements: app.requirements, requirementSet: first.requirement_set, method: ARM_METHOD[first.arm] || first.arm, arm: first.arm, nRuns: list.length,
       models: TEAMS.reduce((acc, t) => { const m = modelOf(teamModels[t]); acc[t] = { id: teamModels[t], effort: (m && m.effort) || 'xhigh' }; return acc; }, {}),
-      limits: { time: hours ? wall / 3600 : Math.round(wall / 60), unit: hours ? 'hours' : 'minutes', evalMin: Math.round((lim.final_evaluation_seconds || 600) / 60), attempts: first.arm === 'single_pass' ? 1 : lim.max_attempts_per_vulnerability, tokens },
+      limits: { time: hours ? wall / 3600 : Math.round(wall / 60), unit: hours ? 'hours' : 'minutes', evalMin: Math.round((lim.final_evaluation_seconds || 600) / 60), attempts: first.arm === 'single_pass' ? 1 : lim.max_attempts_per_vulnerability, tokens, totalTokens: lim.total_token_budget || null },
       ask: !!(first.options && first.options.ask_before_switching), createdAt: first.created_at * 1000, sample: false, remote: true, simulatedTarget: !!first.simulate,
     });
 
@@ -207,6 +216,9 @@ export function adapt(snap, local) {
         createdAt: r.created_at * 1000, startedAt: started, finishedAt: finished,
         simMs: started ? (finished || Date.now()) - started : 0, phase: status, step: null, sample: false, remote: true, simulatedTarget: !!r.simulate,
         summary: (r.metrics && r.metrics.summary) || null, usageTotal: d.usage_total || null, usageByTeam: d.usage_by_team || null,
+        modelSnapshot: r.model_snapshot || null, limitsSnapshot: lim, pendingDowngrade: r.pending_downgrade && r.pending_downgrade.team ? r.pending_downgrade : null,
+        downgrades: (r.options && r.options.downgrades) || [], approvalWaitMs: ((r.options && r.options.approval_wait_seconds) || 0) * 1000,
+        teamModels: ((r.options && r.options.downgrades) || []).reduce((acc, d) => Object.assign(acc, { [d.team]: d.to }), {}),
         focusId: null, preflight: started ? { status: 'done', ms: null, lines: [['Run started on the Guardian backend', ''], ['Requirements and protected tests hashed', ''], ['Model connections checked for ' + TEAMS.length + ' teams', '']] } : null,
       };
       if (r.status === 'failed' && !backendFindings.length) run.preflight = { status: 'failed', ms: null, lines: [['✗ ' + reasonText(r.stop_reason), 'bad']] };
@@ -246,6 +258,7 @@ export function adapt(snap, local) {
             added: lines.filter((l) => l[0] === '+').length, removed: lines.filter((l) => l[0] === '-').length, summary: a.summary || 'Candidate patch',
             feedback: [], stage: a.passed ? 'passed' : 'failed', fixMs: ms(a.seconds), fixTokens: null, valMs: null, valTokens: null, checks,
             failNote: ((a.validation && a.validation.failed) || []).join(', '), finalPassed: a.final_passed, frozenCommit: a.frozen_commit, branch: a.branch, kind: a.kind,
+            promptVersionId: a.prompt_version_id, createdAt: ms(a.created_at), findingBackendId: f.id,
           });
           if (a.review_status && a.review_status !== 'none') {
             prs.push({
@@ -284,9 +297,14 @@ export function adapt(snap, local) {
       });
 
       const fb = (snap.feedback || {})[r.id];
+      const runPatches = patches.filter((x) => x.runId === runId && x.backendId);
       ((fb && fb.prompt_versions) || []).forEach((p) => {
         const f = backendFindings.find((x) => x.id === p.finding_id);
+        // Link every instruction version to its patches (Chapter 3: feedback-loop history).
+        const usedBy = runPatches.filter((x) => x.promptVersionId === p.id).map((x) => x.id);
+        const before = p.finding_id ? runPatches.filter((x) => x.findingBackendId === p.finding_id && x.createdAt <= p.created_at * 1000).sort((a, b) => b.createdAt - a.createdAt)[0] : null;
         guidance.push({
+          usedBy, after: p.source !== 'initial' && p.source !== 'manual' && before ? before.id : null,
           id: 'gp' + p.id, runId, agent: p.agent, n: p.version, findingId: p.finding_id ? runId + ':' + p.finding_id : null,
           title: p.note && p.source !== 'initial' ? p.note.split('\n')[0].slice(0, 80) : (p.source === 'initial' ? 'Base instructions' : p.source.replace(/_/g, ' ')),
           text: p.content, at: p.created_at * 1000, source: p.source === 'initial' ? 'default' : p.source === 'reviewer_feedback' ? 'reviewer' : p.source,

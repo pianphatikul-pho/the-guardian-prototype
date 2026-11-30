@@ -42,6 +42,7 @@ function reducer(state, a) {
     case 'runner/stop': sim.stopByUser(s, a.runId, a.now); break;
     case 'runner/start': sim.startQueuedRun(s, a.runId, a.now); break;
     case 'runner/review': sim.reviewPr(s, a.prId, a.decision, a.comment, a.now); break;
+    case 'runner/downgrade': sim.decideDowngrade(s, a.runId, a.decision, a.now); break;
 
     /* ---- feedback loop (demo) ---- */
     case 'guidance/save': {

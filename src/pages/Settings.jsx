@@ -147,6 +147,30 @@ export default function Settings() {
   const [active, setActive] = useState('runner');
   const [dialog, setDialog] = useState(null);
   const [prefix, setPrefix] = useState(state.settings.branchPrefix);
+  const [checks, setChecks] = useState({}); // model id -> { busy, ok, text, flags }
+  const [confirmCheck, setConfirmCheck] = useState(null);
+  const nameOf = (id) => { const x = state.models.find((m) => m.id === id); return x ? x.name : id; };
+  // One small REAL request through the backend's token meter (guardian meter-check).
+  const runCheck = async (m) => {
+    setConfirmCheck(null);
+    setChecks((c) => Object.assign({}, c, { [m.id]: { busy: true } }));
+    let out;
+    try {
+      const r = await api.checkModel(m.id);
+      const me = r.measurement || {};
+      if (!r.available) out = { ok: false, text: r.message || 'Not available' };
+      else if (r.error) out = { ok: false, text: 'The call failed: ' + r.error };
+      else {
+        out = {
+          ok: !!r.ok, simulated: me.usage_source === 'simulated',
+          text: (me.input_tokens || 0).toLocaleString('en-US') + ' in, ' + (me.output_tokens || 0).toLocaleString('en-US') + ' out · ' + (me.usage_source || 'unknown') + ' usage'
+            + (me.reported_model ? ' · reported model ' + me.reported_model : '') + (r.message ? ' · ' + r.message : ''),
+          flags: r.flags || [],
+        };
+      }
+    } catch (e) { out = { ok: false, text: e.message || String(e) }; }
+    setChecks((c) => Object.assign({}, c, { [m.id]: out }));
+  };
   const hidden = state.settings.hiddenModels || {};
   const shown = (m) => (remote ? m.available && !hidden[m.id] : m.enabled);
   const enabled = state.models.filter(shown).length;
@@ -222,8 +246,16 @@ export default function Settings() {
                       <Label>{m.mock ? 'Simulation' : m.local ? 'Local' : 'Cloud'}</Label>
                       {remote ? <Label tone={m.available ? 'success' : 'danger'}>{m.available ? 'Available' : 'Not available'}</Label> : null}
                     </div>
-                    <span className="small muted">{m.provider + ' · ' + m.via}{remote && m.availability ? ' · ' + m.availability : ''}</span>
+                    <span className="small muted">{m.provider + ' · ' + m.via}{m.sampling ? ' · ' + m.sampling : ''}{remote && m.availability ? ' · ' + m.availability : ''}</span>
+                    {m.downgradeTo ? <span className="small muted">{'At its usage limit: switches to ' + nameOf(m.downgradeTo)}</span> : null}
+                    {checks[m.id] ? (
+                      <span className="small" style={{ color: checks[m.id].busy || checks[m.id].simulated ? 'var(--label-2)' : checks[m.id].ok ? 'var(--green-text)' : 'var(--red-text)' }}>
+                        {checks[m.id].busy ? 'Checking…' : (checks[m.id].ok ? 'Meter check passed: ' : 'Meter check: ') + checks[m.id].text}
+                        {checks[m.id].flags && checks[m.id].flags.length ? ' · flagged: ' + checks[m.id].flags.join(', ') : ''}
+                      </span>
+                    ) : null}
                   </div>
+                  {remote && m.available ? <Button size="sm" disabled={checks[m.id] && checks[m.id].busy} onClick={() => setConfirmCheck(m)}>Check meter</Button> : null}
                   {remote
                     ? <Switch checked={m.available && !hidden[m.id]} disabled={!m.available} onChange={() => dispatch({ type: 'models/hide', id: m.id })} label={'Show ' + m.name + ' in the model menus'} stateText={!m.available ? 'Off' : hidden[m.id] ? 'Hidden' : 'Shown'} />
                     : <Switch checked={m.enabled} onChange={() => dispatch({ type: 'models/toggle', id: m.id })} label={'Enable ' + m.name} stateText={m.enabled ? 'On' : 'Off'} />}
@@ -329,6 +361,16 @@ export default function Settings() {
       {dialog && dialog.kind === 'reset' ? (
         <Dialog title="Reset demo data?" onClose={() => setDialog(null)} footer={<><Button variant="white" onClick={() => setDialog(null)}>Cancel</Button><Button className="btn-danger-solid" onClick={() => { dispatch({ type: 'reset' }); setDialog(null); setPrefix('guardian/'); window.location.hash = '#/runs'; }}>Reset demo data</Button></>}>
           <p className="p0">Everything you created or changed in demo mode in this browser will be replaced by the starting sample data. This cannot be undone. The Guardian backend's records are not touched.</p>
+        </Dialog>
+      ) : null}
+      {confirmCheck ? (
+        <Dialog title={'Check ' + confirmCheck.name + '?'} onClose={() => setConfirmCheck(null)} footer={<>
+          <Button variant="white" onClick={() => setConfirmCheck(null)}>Cancel</Button>
+          <Button variant="primary" onClick={() => runCheck(confirmCheck)}>Send one request</Button>
+        </>}>
+          <p className="p0">{confirmCheck.mock
+            ? 'The backend sends one request to the mock model through its token meter. No real model is called; the numbers are simulated.'
+            : 'The backend sends one short, real request to ' + confirmCheck.name + ' through its token meter and shows what the provider reported. It costs a few tokens and is not saved in the research ledger.'}</p>
         </Dialog>
       ) : null}
     </main>

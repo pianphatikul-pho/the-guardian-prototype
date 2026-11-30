@@ -116,7 +116,7 @@ export const VULN_ORDER = ['sqli', 'bac', 'pt', 'auth'];
 
 // How likely a blue-team model's fix passes validation on a first attempt (invented, for the simulation only).
 export const SKILL = {
-  'gpt6-astra': 0.62, 'gpt6-luna': 0.5, opus: 0.68, sonnet: 0.58, haiku: 0.44,
+  'gpt6-sol': 0.62, 'gpt6-luna': 0.5, opus: 0.68, sonnet: 0.58, haiku: 0.44, 'deepseek-lite': 0.36, 'glm-5.4': 0.55,
   'qwen-14b': 0.3, 'qwen-coder-14b': 0.4, 'qwen3-30b': 0.4,
 };
 export const EFFORT_BONUS = { low: -0.1, medium: -0.05, high: 0, xhigh: 0.03 };

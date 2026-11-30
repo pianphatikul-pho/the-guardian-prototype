@@ -4,20 +4,22 @@
 import { createExperiment, simulateToEnd, DEFAULT_GUIDANCE } from '../api/simulator.js';
 import { VULNS } from '../api/catalog.js';
 
-export const VERSION = 5;
+export const VERSION = 7;
 const MIN = 60000, SEC = 1000;
 
 const Q14 = 'Temp 0.2 · top-p 0.9 · top-k 40', Q30 = 'Thinking · temp 0.6 · top-p 0.95';
 // price: sample USD per 1M tokens, used only for the simulated cost metric.
 const MODELS = [
-  { id: 'gpt6-astra', name: 'GPT-6 Astra', provider: 'OpenAI', via: 'Codex CLI', local: false, price: 10 },
+  { id: 'gpt6-sol', name: 'GPT-6 Sol', provider: 'OpenAI', via: 'Codex CLI', local: false, price: 10, downgradeTo: 'gpt6-luna' },
   { id: 'gpt6-luna', name: 'GPT-6 Luna', provider: 'OpenAI', via: 'Codex CLI', local: false, price: 3 },
-  { id: 'opus', name: 'Claude Opus 5.5', provider: 'Anthropic', via: 'Claude Code', local: false, price: 15 },
-  { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'Anthropic', via: 'Claude Code', local: false, price: 6 },
+  { id: 'opus', name: 'Claude Opus 5.5', provider: 'Anthropic', via: 'Claude Code', local: false, price: 15, downgradeTo: 'sonnet' },
+  { id: 'sonnet', name: 'Claude Sonnet 5.5', provider: 'Anthropic', via: 'Claude Code', local: false, price: 6, downgradeTo: 'haiku' },
   { id: 'haiku', name: 'Claude Haiku 5.5', provider: 'Anthropic', via: 'Claude Code', local: false, price: 1.5 },
   { id: 'qwen-14b', name: 'Qwen2.5 14B Instruct', provider: 'Qwen', via: 'Ollama', local: true, sampling: Q14, price: 0 },
   { id: 'qwen-coder-14b', name: 'Qwen2.5 Coder 14B Instruct', provider: 'Qwen', via: 'Ollama', local: true, sampling: Q14, price: 0 },
   { id: 'qwen3-30b', name: 'Qwen3 30B A3B', provider: 'Qwen', via: 'Ollama', local: true, sampling: Q30, price: 0 },
+  { id: 'deepseek-lite', name: 'DeepSeek-Coder-V2-Lite-Instruct', provider: 'DeepSeek', via: 'Ollama', local: true, sampling: 'Temp 0.3 \u00b7 top-p 0.95 \u00b7 top-k default', price: 0 },
+  { id: 'glm-5.4', name: 'GLM-5.4', provider: 'Z.ai', via: 'OpenAI-compatible API', local: false, sampling: 'Default settings', price: 2 },
 ];
 
 const APP = {
@@ -25,7 +27,7 @@ const APP = {
   requirements: ['Custom authentication', 'Bot-login prevention'],
 };
 
-const LIMITS = { time: 12, unit: 'hours', evalMin: 10, attempts: 3, tokens: { red: 40000, blue: 60000, validation: 20000 } };
+const LIMITS = { time: 5, unit: 'hours', evalMin: 10, attempts: 3, tokens: { red: 40000, blue: 60000, validation: 20000 } };
 
 // today (or n days ago) at hh:mm:ss, local time
 const at = (daysAgo, hh, mm, ss = 0) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(hh, mm, ss, 0); return d.getTime(); };
@@ -60,7 +62,7 @@ export function buildSeed() {
   const spIds = { expId: 'exp-single', runIds: ['run-single-1', 'run-single-2', 'run-single-3'] };
   createExperiment(s, {
     appId: APP.id, method: 'single', sample: true, ask: true, limits: JSON.parse(JSON.stringify(LIMITS)),
-    models: { red: { id: 'gpt6-astra', effort: 'xhigh' }, blue: { id: 'sonnet', effort: 'xhigh' }, validation: { id: 'haiku', effort: 'xhigh' } },
+    models: { red: { id: 'gpt6-sol', effort: 'xhigh' }, blue: { id: 'sonnet', effort: 'xhigh' }, validation: { id: 'haiku', effort: 'xhigh' } },
   }, spIds, at(3, 8, 0));
   const PASS = [{ '0.1': true, '1.1': false, '2.1': false }, { '0.1': true, '1.1': true, '2.1': false }, { '0.1': false, '1.1': true, '2.1': false }];
   spIds.runIds.forEach((id, i) => { s.runs.find((r) => r.id === id).force = { plan: ['sqli', 'bac', 'pt'], pass: PASS[i] }; });
@@ -81,7 +83,7 @@ export function buildSeed() {
     preflight: { status: 'failed', ms: dur(1, 52), lines: [['Isolated runner ready', ''], ['Protected test suites loaded', ''], ['✗ Model access: Ollama did not answer at 127.0.0.1:11434', 'bad']] },
   });
   const ev = (runId, time, e) => s.events.push(Object.assign({ id: 'e-' + (++s.seq), runId, at: time, team: 'system', findingId: null, meta: '' }, e));
-  ev('run-qwen-1', at(4, 18, 18), { title: 'Run created', detail: 'Settings saved: three local Qwen models, 12-hour repair limit, 120,000 tokens and 3 fix attempts per vulnerability.' });
+  ev('run-qwen-1', at(4, 18, 18), { title: 'Run created', detail: 'Settings saved: three local Qwen models, 5-hour repair limit, 120,000 tokens and 3 fix attempts per vulnerability.' });
   ev('run-qwen-1', at(4, 18, 20), { title: 'Preflight failed', short: 'Preflight failed', detail: 'Ollama did not answer at 127.0.0.1:11434. Nothing was attacked or changed. Runs 2 and 3 were cancelled.', meta: '1m 52s' });
   s.guidance.push({ id: 'g-qwen-1', runId: 'run-qwen-1', n: 1, title: 'Default guidance', text: DEFAULT_GUIDANCE, at: at(4, 18, 18), source: 'default' });
 
@@ -90,7 +92,7 @@ export function buildSeed() {
   s.experiments.push({
     id: 'exp-iter', name: 'Juice Shop · iterative repair', appId: APP.id, appName: APP.name, commit: APP.commit, requirements: APP.requirements.slice(),
     method: 'iterative', nRuns: 3, ask: true, limits: JSON.parse(JSON.stringify(LIMITS)), createdAt: T0, sample: true, seed: 'iter',
-    models: { red: { id: 'gpt6-astra', effort: 'xhigh' }, blue: { id: 'opus', effort: 'xhigh' }, validation: { id: 'sonnet', effort: 'xhigh' } },
+    models: { red: { id: 'gpt6-sol', effort: 'xhigh' }, blue: { id: 'opus', effort: 'xhigh' }, validation: { id: 'sonnet', effort: 'xhigh' } },
   });
   const base = { expId: 'exp-iter', statusNote: '', createdAt: T0, finishedAt: null, step: null, plan: null, foundCount: 0, preflight: null, final: null, focusId: null, sample: true };
   const fixStartEvent = 'e-iter-fix2';
@@ -130,15 +132,15 @@ export function buildSeed() {
   s.patches.find((p) => p.id === 'p-iter-3').guidanceN = 2;
 
   // token ledger rows for the hand-built run (the simulator writes these itself for new runs)
-  const price = { 'gpt6-astra': 10, opus: 15, sonnet: 6 };
+  const price = { 'gpt6-sol': 10, opus: 15, sonnet: 6 };
   const row = (fid, kind, round, agent, purpose, model, tokens, seconds, time) => {
     const input = Math.round(tokens * 0.72);
     s.usage.push({ id: 'u-' + (++s.seq), runId: 'run-iter-1', findingId: fid, requirement: kind, round, agent, purpose, model, input_tokens: input, output_tokens: tokens - input,
       total_tokens: tokens, budgeted: agent === 'blue', cost_usd: (tokens * price[model]) / 1e6, seconds, flags: '', at: at(0, time[0], time[1]), simulated: true });
   };
-  row('f-iter-1', 'SQL injection', 0, 'red', 'red.analyze', 'gpt6-astra', 8300, 920, [12, 30]);
-  row('f-iter-2', 'Broken access control', 0, 'red', 'red.analyze', 'gpt6-astra', 7900, 751, [12, 44]);
-  row('f-iter-3', 'Path traversal', 0, 'red', 'red.analyze', 'gpt6-astra', 6100, 845, [12, 58]);
+  row('f-iter-1', 'SQL injection', 0, 'red', 'red.analyze', 'gpt6-sol', 8300, 920, [12, 30]);
+  row('f-iter-2', 'Broken access control', 0, 'red', 'red.analyze', 'gpt6-sol', 7900, 751, [12, 44]);
+  row('f-iter-3', 'Path traversal', 0, 'red', 'red.analyze', 'gpt6-sol', 6100, 845, [12, 58]);
   row('f-iter-1', 'SQL injection', 1, 'blue', 'blue.patch', 'opus', 9400, 1120, [13, 12]);
   row('f-iter-1', 'SQL injection', 1, 'validation', 'validation.variants', 'sonnet', 6800, 675, [13, 40]);
   row('f-iter-2', 'Broken access control', 1, 'blue', 'blue.patch', 'opus', 12600, 1390, [14, 5]);
@@ -151,7 +153,7 @@ export function buildSeed() {
   });
 
   const R = 'run-iter-1', t = (hh, mm) => at(0, hh, mm);
-  ev(R, t(12, 13), { title: 'Run created', detail: 'Settings saved: three team models, 12-hour repair limit, 120,000 tokens and 3 fix attempts per vulnerability.' });
+  ev(R, t(12, 13), { title: 'Run created', detail: 'Settings saved: three team models, 5-hour repair limit, 120,000 tokens and 3 fix attempts per vulnerability.' });
   ev(R, t(12, 15), { title: 'Preflight passed', short: 'Preflight passed', detail: 'Isolated runner, protected test suites, model access for all three teams and Git access checked.', meta: '2m 04s' });
   ev(R, t(12, 30), { team: 'red', findingId: 'f-iter-1', title: 'Confirmed SQL injection', short: 'SQL injection confirmed', detail: 'Login bypass with a crafted email value. Exploit reproduced and evidence saved.', meta: '8,300 tokens · 15m 20s', action: { kind: 'evidence', id: 'f-iter-1' } });
   ev(R, t(12, 44), { team: 'red', findingId: 'f-iter-2', title: 'Confirmed broken access control', short: 'Broken access control confirmed', detail: 'Another user’s basket can be read by changing the basket ID. Exploit reproduced and evidence saved.', meta: '7,900 tokens · 12m 31s', action: { kind: 'evidence', id: 'f-iter-2' } });

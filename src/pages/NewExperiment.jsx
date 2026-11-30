@@ -32,10 +32,10 @@ function initialDraft(state, start) {
   const filledModels = start >= 3, filledLimits = start >= 4;
   return {
     appId: (state.applications[0] || {}).id, method: 'iterative', runs: '3',
-    models: filledModels ? { red: pick('gpt6-astra', 0), blue: pick('opus', 1), validation: pick('sonnet', 2) } : { red: null, blue: null, validation: null },
+    models: filledModels ? { red: pick('gpt6-sol', 0), blue: pick('opus', 1), validation: pick('sonnet', 2) } : { red: null, blue: null, validation: null },
     effort: { red: 'xhigh', blue: 'xhigh', validation: 'xhigh' },
-    time: filledLimits ? '12' : '', unit: 'hours', evalMin: filledLimits ? '10' : '', attempts: filledLimits ? '3' : '',
-    redTok: filledLimits ? '40000' : '', blueTok: filledLimits ? '60000' : '', valTok: filledLimits ? '20000' : '', ask: true,
+    time: filledLimits ? '5' : '', unit: 'hours', evalMin: filledLimits ? '10' : '', attempts: filledLimits ? '3' : '',
+    redTok: filledLimits ? '40000' : '', blueTok: filledLimits ? '60000' : '', valTok: filledLimits ? '20000' : '', totalTok: '', ask: true,
     simulate: true,
   };
 }
@@ -77,7 +77,7 @@ export default function NewExperiment({ start }) {
   const nRuns = Math.max(1, Math.min(20, Math.floor(Number(d.runs) || 1)));
   const nAtt = Math.floor(num(d.attempts));
   const limitsList = [d.time, d.evalMin, d.attempts, d.redTok, d.blueTok, d.valTok];
-  const missing = limitsList.filter((x) => !ok(x)).length;
+  const missing = limitsList.filter((x) => !ok(x)).length + (d.totalTok !== '' && d.totalTok != null && !ok(d.totalTok) ? 1 : 0);
   const r = num(d.redTok), b = num(d.blueTok), va = num(d.valTok), total = r + b + va;
   const pct = (x) => (total > 0 ? Math.round((x / total) * 1000) / 10 : 0);
   const invalid = (x) => step === 3 && tried && !ok(x);
@@ -125,7 +125,7 @@ export default function NewExperiment({ start }) {
       const ids = await api.createExperiment({
         appId: app.id, requirementSet: app.requirementSet, method: d.method, arm: ARM[d.method], nRuns, ask: d.ask, simulate: d.simulate,
         models: { red: { id: chosen.red.id, effort: d.effort.red }, blue: { id: chosen.blue.id, effort: d.effort.blue }, validation: { id: chosen.validation.id, effort: d.effort.validation } },
-        limits: { time: num(d.time), unit: d.unit, evalMin: num(d.evalMin), attempts: nAtt, tokens: { red: r, blue: b, validation: va } },
+        limits: { time: num(d.time), unit: d.unit, evalMin: num(d.evalMin), attempts: nAtt, tokens: { red: r, blue: b, validation: va }, totalTokens: num(d.totalTok) || null },
       });
       window.location.hash = '#/run/' + ids.runIds[0];
     } catch (e) {
@@ -239,7 +239,7 @@ export default function NewExperiment({ start }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 32px' }}>
         <Field label="Repair time" htmlFor="time" className="f-240">
           <div className={'input-group' + (invalid(d.time) ? ' invalid' : '')} style={{ maxWidth: 260 }}>
-            <input id="time" type="number" min="1" placeholder="e.g. 12" value={d.time} onChange={set('time')} />
+            <input id="time" type="number" min="1" placeholder="e.g. 5" value={d.time} onChange={set('time')} />
             <span className="addon-select">
               <label htmlFor="time-unit" className="sr-only">Time unit</label>
               <select id="time-unit" value={d.unit} onChange={set('unit')}>
@@ -274,6 +274,16 @@ export default function NewExperiment({ start }) {
             <span style={{ width: pct(va) + '%', background: TEAM.validation.dot }} />
           </span>
         </div>
+        <div className="row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 16px' }}>
+          <span className="col">
+            <label htmlFor="tok-total" className="strong">All teams together <span className="muted small">(optional)</span></label>
+            <span className="small muted">Total experiment budget per vulnerability. The run stops when the three teams together reach it.</span>
+          </span>
+          <div className={'input-group w-240' + (step === 3 && tried && d.totalTok !== '' && !ok(d.totalTok) ? ' invalid' : '')}>
+            <input id="tok-total" type="number" min="1" className="right" placeholder="No total budget" value={d.totalTok || ''} onChange={set('totalTok')} />
+            <span className="addon">tokens</span>
+          </div>
+        </div>
       </Box>
       <Hr />
       <Field label="Fix attempts per vulnerability" htmlFor="attempts" start hint={d.method === 'single' ? 'Single-pass AI always makes one attempt; this applies to iterative runs.' : null}>
@@ -285,7 +295,7 @@ export default function NewExperiment({ start }) {
         <input type="checkbox" checked={d.ask} onChange={() => patch({ ask: !d.ask })} />
         <span className="col">
           <span className="strong">Ask before switching a capped cloud model</span>
-          <span className="small muted">When any limit is reached the run stops and saves its evidence.</span>
+          <span className="small muted">If a cloud model reaches its usage limit, the run waits for you before switching to its smaller model (Opus → Sonnet → Haiku, GPT-6 Sol → Luna). Off: it switches automatically. When any token, time or attempt limit is reached the run stops and saves its evidence.</span>
         </span>
       </label>
     </Card>
@@ -320,6 +330,7 @@ export default function NewExperiment({ start }) {
           ['Repair time', (ok(d.time) ? d.time + (d.unit === 'hours' ? (num(d.time) === 1 ? ' hour' : ' hours') : (num(d.time) === 1 ? ' minute' : ' minutes')) : dash) + ' per vulnerability'],
           ['Final evaluation time', ok(d.evalMin) ? d.evalMin + ' minutes' : dash],
           ['Token limits', <>{(total > 0 ? fmtNum(total) : dash) + ' per vulnerability '}<span className="muted">{'· red ' + (r ? fmtNum(r) : dash) + ' · blue ' + (b ? fmtNum(b) : dash) + ' · validation ' + (va ? fmtNum(va) : dash)}</span></>],
+          ['Total budget', ok(d.totalTok) ? fmtNum(num(d.totalTok)) + ' per vulnerability, all teams' : 'None'],
           ['Fix attempts', (d.method === 'single' ? '1' : ok(d.attempts) ? String(nAtt) : dash) + ' per vulnerability'],
           ['Capped cloud model', d.ask ? 'Ask before switching' : 'Switch automatically'],
         ])}

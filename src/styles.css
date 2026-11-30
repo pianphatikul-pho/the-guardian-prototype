@@ -545,3 +545,32 @@ textarea.input { height: auto; display: block; resize: vertical; line-height: 1.
 .check { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; }
 .check > svg { margin-top: 2px; flex: none; }
 .notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--fill-2); font-size: 13px; color: var(--label-2); }
+
+/* ---------- token meter: calls and budgets (Token usage page) ---------- */
+.h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.chip-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; }
+.chip-btn[aria-pressed="true"] .lbl { box-shadow: 0 0 0 1.5px currentColor inset; }
+.chip-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 1px; }
+.table tr.detail-row > td { background: var(--fill-2); }
+.call-detail { display: grid; gap: 12px; padding: 4px 0; text-align: left; }
+.dl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 20px; margin: 0; }
+.dl-grid dt { font-size: 12px; font-weight: 600; color: var(--label-2); }
+.dl-grid dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.budget-list { display: grid; }
+.budget-item { display: grid; gap: 12px; padding: 14px 16px; border-top: 0.5px solid var(--sep); }
+.budget-item:first-child { border-top: 0; }
+.budget-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; }
+.budget-grid .meter-team + .meter-team { margin-top: 0; }
+@media (max-width: 767px) {
+  .table.stacked tr.detail-row td { display: block; text-align: left; }
+  .table.stacked tr.detail-row td::before { content: none; }
+}
+.metrics-hd { padding: 10px 16px 0; border-top: 0.5px solid var(--sep); font-size: 12px; font-weight: 600; color: var(--label-2); }
+.raw { padding: 0 16px 14px; }
+.raw summary { cursor: pointer; font-size: 13px; color: var(--accent-text); padding: 6px 0; }
+.raw .pre { max-height: 360px; overflow: auto; }
+.version-links { display: flex; flex-direction: column; gap: 2px; color: var(--label-2); margin-top: 2px; }
+.table td.lead.strong { min-width: 140px; }
+.table.calls td { white-space: nowrap; }
+.table.calls td.wrap { white-space: normal; min-width: 160px; }
+.table.calls tr.detail-row td { white-space: normal; }
